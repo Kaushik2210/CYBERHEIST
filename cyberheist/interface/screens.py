@@ -131,7 +131,7 @@ def game_over(ui: UI, m: Any, reason: str) -> None:
            role="danger")
 
 
-def stage_debrief(ui: UI, n: int, total: int, log: Any, facts: list[str], tips: list[str]) -> None:
+def stage_debrief(ui: UI, where: str, log: Any, facts: list[str], tips: list[str]) -> None:
     """Short report after a stage: cost, solver comparison, and the most useful tip."""
     outcome = "cleared" if log.cleared else "FAILED"
     head = (f"{outcome}  |  ticks {log.ticks:.0f}  |  detection {log.detection:+.0f}  |  "
@@ -139,7 +139,7 @@ def stage_debrief(ui: UI, n: int, total: int, log: Any, facts: list[str], tips: 
     lines = [ui.paint(head, "ok" if log.cleared else "danger")] + facts
     if tips:
         lines.append(ui.paint("TIP: " + tips[0], "warn"))
-    ui.box(f"DEBRIEF: STAGE {n}/{total} {log.label.upper()}"[:60], lines, role="dim")
+    ui.box(f"DEBRIEF: {where} {log.label.upper()}"[:60], lines, role="dim")
 
 
 def run_summary(ui: UI, logs: list[Any], leak: Any, det: dict[str, Any]) -> None:
@@ -155,3 +155,39 @@ def run_summary(ui: UI, logs: list[Any], leak: Any, det: dict[str, Any]) -> None
         ui.warn(f"Biggest leak: {leak.label} ({leak.detection:+.0f} detection).")
         for line in wrap(tips[0], UI.WIDTH - 4) if tips else []:
             ui.say("    " + line, "dim")
+
+
+def gauntlet_intro(ui: UI, seed: int, difficulty: str, practice: bool) -> None:
+    """Rules shown before a gauntlet run."""
+    lines = ["An endless break-in. Each depth is one stage, and detection rises faster",
+             "the deeper you go. After every stage, take one of three perks or cash out.", "",
+             "Cash out: full payout.  Caught: your score counts, but you get half the payout.", "",
+             f"Seed {seed}  |  {difficulty.upper()}"]
+    if practice:
+        lines.append(ui.paint("PRACTICE: a chosen seed pays nothing, sets no record and uses no gear.", "warn"))
+    ui.box("THE GAUNTLET", lines)
+
+
+def gauntlet_result(ui: UI, r: Any, seed: int, xp: int, practice: bool, new_best: bool) -> None:
+    """Result card after a gauntlet run."""
+    lines = [r.reason, "", f"Depth cleared   {r.depth}", f"Score           {r.score:,}",
+             f"Peak detection  {r.peak:.0f}%", f"Ticks           {r.ticks:.0f}"]
+    if practice:
+        lines += ["", ui.paint("PRACTICE run: nothing saved.", "warn")]
+    else:
+        lines.append(f"Payout          +{xp:,} XP, +{r.credits:,} cr" + ("" if r.cashed_out else " (halved)"))
+        if new_best:
+            lines += ["", ui.paint("NEW PERSONAL BEST!", "ok")]
+    lines += ["", f"Seed {seed}: type 'g {seed}' in MISSION DATABASE to practise it or challenge a friend."]
+    ui.box("GAUNTLET COMPLETE" if r.cashed_out else "CAUGHT", lines, role="ok" if r.cashed_out else "danger")
+
+
+def gauntlet_board(ui: UI, rows: list[dict[str, Any]], difficulty: str) -> None:
+    """Your best gauntlet runs, highest score first."""
+    if not rows:
+        ui.info(f"No gauntlet runs on {difficulty.upper()} yet. How deep can you go?")
+        return
+    ui.say(f"GAUNTLET BESTS ({difficulty.upper()})", "accent")
+    ui.table(["#", "SCORE", "DEPTH", "PEAK", "DATE", "SEED"],
+             [(i, f"{r['best']:,}", r["depth"], f"{r['peak']:.0f}%", r["played_on"], r["seed"])
+              for i, r in enumerate(rows, 1)])

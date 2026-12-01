@@ -27,6 +27,7 @@ MIGRATIONS: dict[int, str] = {
               plays INTEGER NOT NULL DEFAULT 1,
               PRIMARY KEY (run_key, seed)
           );""",
+    4: "ALTER TABLE scores ADD COLUMN depth INTEGER NOT NULL DEFAULT 0;",
 }
 LATEST_VERSION = max(MIGRATIONS) if MIGRATIONS else 1
 MISSION_STATUSES = ("locked", "available", "completed")
@@ -176,7 +177,7 @@ class SaveManager:
                 if not ok:
                     raise SaveCorrupted(f"profile value out of range: {name}")
         for r in self.conn.execute("SELECT * FROM mission_progress"):
-            if r["status"] not in MISSION_STATUSES or not (1 <= r["mission_id"] <= 10) or r["attempts"] < 0:
+            if r["status"] not in MISSION_STATUSES or r["mission_id"] < 1 or r["attempts"] < 0:
                 raise SaveCorrupted(f"bad mission row {r['mission_id']}")
             json.loads(r["optional_done"])
             if r["checkpoint"]:
@@ -187,7 +188,7 @@ class SaveManager:
         for r in self.conn.execute("SELECT value FROM settings"):
             json.loads(r["value"])
         for r in self.conn.execute("SELECT * FROM scores"):
-            if r["best"] < 0 or r["ticks"] < 0 or not (0 <= r["peak"] <= 100) or r["plays"] < 1:
+            if r["best"] < 0 or r["ticks"] < 0 or not (0 <= r["peak"] <= 100) or r["plays"] < 1 or r["depth"] < 0:
                 raise SaveCorrupted(f"bad score row {r['run_key']}/{r['seed']}")
 
     # -- profile ---------------------------------------------------------------
@@ -280,8 +281,8 @@ class SaveManager:
 
     # -- scores ----------------------------------------------------------------
     def record_score(self, run_key: str, seed: int, score: int, ticks: float, peak: float,
-                     played_on: str) -> tuple[int, bool]:
-        """Store a run's score, keeping the best per (run_key, seed).
+                     played_on: str, depth: int = 0) -> tuple[int, bool]:
+        """Store a run's score, keeping the best per (run_key, seed). ``depth`` is for gauntlet runs.
 
         Returns (best score now on record, whether this run set a new best).
         """
@@ -290,12 +291,14 @@ class SaveManager:
             row = conn.execute("SELECT best, plays FROM scores WHERE run_key = ? AND seed = ?",
                                (run_key, seed)).fetchone()
             if row is None:
-                conn.execute("INSERT INTO scores VALUES (?, ?, ?, ?, ?, ?, 1)",
-                             (run_key, seed, score, ticks, peak, played_on))
+                conn.execute("INSERT INTO scores(run_key, seed, best, ticks, peak, played_on, depth) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                             (run_key, seed, score, ticks, peak, played_on, depth))
                 return score, True
             if score > row["best"]:
-                conn.execute("UPDATE scores SET best = ?, ticks = ?, peak = ?, played_on = ?, plays = plays + 1 "
-                             "WHERE run_key = ? AND seed = ?", (score, ticks, peak, played_on, run_key, seed))
+                conn.execute("UPDATE scores SET best = ?, ticks = ?, peak = ?, played_on = ?, depth = ?, "
+                             "plays = plays + 1 WHERE run_key = ? AND seed = ?",
+                             (score, ticks, peak, played_on, depth, run_key, seed))
                 return score, True
             conn.execute("UPDATE scores SET plays = plays + 1 WHERE run_key = ? AND seed = ?", (run_key, seed))
             return row["best"], False
@@ -304,6 +307,13 @@ class SaveManager:
         """Most recent best scores for a run type, newest seed first."""
         assert self.conn is not None
         rows = self.conn.execute("SELECT * FROM scores WHERE run_key = ? ORDER BY seed DESC LIMIT ?",
+                                 (run_key, limit))
+        return [dict(r) for r in rows]
+
+    def load_top_scores(self, run_key: str, limit: int = 5) -> list[dict[str, Any]]:
+        """Highest scores for a run type, best first."""
+        assert self.conn is not None
+        rows = self.conn.execute("SELECT * FROM scores WHERE run_key = ? ORDER BY best DESC, seed LIMIT ?",
                                  (run_key, limit))
         return [dict(r) for r in rows]
 

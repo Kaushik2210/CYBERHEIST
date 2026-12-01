@@ -65,7 +65,7 @@ def test_migrates_a_version_1_save_and_keeps_the_profile(tmp_path):
     conn.commit()
     conn.close()
     sm, report = open_save(path)
-    assert report.migrated_from == 1 and sm.version() == LATEST_VERSION == 3
+    assert report.migrated_from == 1 and sm.version() == LATEST_VERSION == 4
     p = sm.load_profile()
     assert p.alias == "Oldie" and p.credits == 1500 and p.last_seed == 0      # column added by v2
     assert sm.record_score("daily-normal", 1, 10, 1, 1, "d") == (10, True)    # table added by v3
@@ -112,4 +112,20 @@ def test_validate_raises_on_bad_mission_rows(tmp_path):
     sm.conn.execute("INSERT INTO mission_progress(mission_id, status) VALUES (3, 'weird')")
     with pytest.raises(SaveCorrupted):
         sm.validate()
+    sm.close()
+
+
+def test_a_version_3_save_keeps_its_scores_and_gains_depth(tmp_path):
+    path = tmp_path / "save.db"
+    sm = SaveManager(path)
+    sm.open()
+    sm.record_score("daily-v1-normal", 20261118, 900, 50, 20, "2026-11-18")
+    sm.conn.execute("ALTER TABLE scores DROP COLUMN depth")
+    sm.conn.execute("UPDATE schema_version SET version = 3")
+    sm.close()
+    sm = SaveManager(path)
+    report = sm.open()
+    assert report.migrated_from == 3 and report.corrupt_backup is None
+    row = sm.load_scores("daily-v1-normal")[0]
+    assert row["best"] == 900 and row["depth"] == 0
     sm.close()

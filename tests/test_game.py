@@ -143,7 +143,7 @@ def test_error_boundary_keeps_game_running(tmp_path, monkeypatch):
 
 
 def test_missing_campaign_is_reported(tmp_path):
-    g, io = run(tmp_path, ["Neo_01", "2", "3", "b", "8"], missions=[])
+    g, io = run(tmp_path, ["Neo_01", "2", "b", "3", "b", "8"], missions=[])
     assert io.text().count("No missions are installed") == 2
 
 
@@ -160,3 +160,11 @@ def test_debrief_setting_shows_and_hides_the_stage_report(tmp_path):
     g, io = run(tmp_path / "off", ["Neo_01", "7", "8", "b", "2", "y", "8"], autopilot=True, missions=two)
     assert g.settings.get("debrief") is False
     assert "DEBRIEF" not in io.text() and g.progress[1]["clears"] == 1
+
+
+def test_an_eleventh_mission_does_not_get_the_save_quarantined(tmp_path):
+    many = [mission(n, [SHELL]) for n in range(1, 13)]
+    run(tmp_path, ["Neo_01", "8"], missions=many)
+    g, io = run(tmp_path, ["8"], missions=many)
+    assert "Welcome back, Neo_01." in io.text() and "damaged" not in io.text()
+    assert len(g.progress) == 12 and not list(tmp_path.glob("*.corrupt-*"))

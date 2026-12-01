@@ -9,6 +9,7 @@ KEYS = (
     "wrong_guesses", "items_bought", "items_used", "ticks_total", "ghost_runs", "speed_runs",
     "credits_earned", "highest_detection", "mission10_clears",
     "fail_streak", "clean_streak", "daily_runs", "daily_best",
+    "gauntlet_runs", "gauntlet_best_depth",
 )
 CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",
@@ -64,6 +65,25 @@ class Statistics:
             v["fail_streak"] += 1
             v["clean_streak"] = 0
 
+    def record_gauntlet(self, depth: int, ticks: float, peak_detection: float, wrong_guesses: int,
+                        solved: Mapping[str, int], items_used: int, credits_earned: int) -> None:
+        """Fold in one gauntlet run.
+
+        Nearly every run ends in capture, so it never counts as a mission won or lost:
+        that would wreck the win rate, the streaks and adaptive difficulty.
+        """
+        v = self.values
+        v["gauntlet_runs"] += 1
+        v["gauntlet_best_depth"] = max(v["gauntlet_best_depth"], depth)
+        v["ticks_total"] += ticks
+        v["wrong_guesses"] += wrong_guesses
+        v["items_used"] += items_used
+        v["credits_earned"] += credits_earned
+        v["highest_detection"] = max(v["highest_detection"], peak_detection)
+        for stage, n in solved.items():
+            if stage in STAGE_KEYS:
+                v[STAGE_KEYS[stage]] += n
+
     def dashboard_rows(self) -> list[tuple[str, str]]:
         """Label/value pairs for the statistics screen."""
         v = self.values
@@ -84,6 +104,7 @@ class Statistics:
             ("Total mission ticks", f"{v['ticks_total']:.0f}"),
             ("Credits earned", f"{int(v['credits_earned']):,}"),
             ("Daily runs / best daily score", f"{int(v['daily_runs'])} / {int(v['daily_best'])}"),
+            ("Gauntlet runs / deepest", f"{int(v['gauntlet_runs'])} / {int(v['gauntlet_best_depth'])}"),
         ]
 
     def to_rows(self) -> dict[str, float]:

@@ -57,6 +57,8 @@ python -m cyberheist --save-path test-save.db --seed 42
   helpful message.
 - **Randomness goes through `cyberheist/core/rng.py`**, so `--seed` keeps runs reproducible. Use
   `rng.fork("label")` for a new subsystem so it doesn't shift other rolls.
+- **Gauntlet scores must stay comparable.** If you change its stages, perks or balance,
+  or a puzzle generator, bump `GAUNTLET_VERSION` in `cyberheist/systems/gauntlet.py`.
 - **Balance numbers live in `cyberheist/config/settings.json`**, not in code.
 - **Keep the layout within 80×24.** `tests/test_ui.py` checks screen widths.
 

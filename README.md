@@ -45,8 +45,22 @@ Captured from real game runs with `python tools/screenshots.py`.
 </p>
 <p align="center"><b>Run debrief:</b> the guess that ignored a clue, your probes against the solver's, and where detection came from</p>
 
+<p align="center">
+  <img src="docs/screenshots/13-gauntlet.svg" alt="Choosing a gauntlet perk, then cashing out" width="720">
+</p>
+<p align="center"><b>The gauntlet:</b> take a perk and go deeper, or cash out while you can</p>
+
 ## Replay features
 
+- **The gauntlet.** In MISSION DATABASE, press `g`. It's an endless run: every block of
+  five depths has one of each challenge type in a shuffled order. Puzzles grow up to a
+  ceiling, while detection rises faster at every depth. After each stage, take one of
+  three perks (eight in total) or cash out. Getting caught keeps your score but halves
+  the payout. Your top five runs per difficulty are saved. Every permanent perk has a
+  cap, and a test checks that runs end on every difficulty, whichever perk you favour.
+- **Share a run.** The result card shows the run's seed. `g SEED` plays the same stages
+  again, or a friend can play them on the same difficulty and game version. A chosen
+  seed is practice only: it pays nothing, sets no record and uses no gear.
 - **Run debrief.** Each stage ends with a short report: ticks, detection added and wrong
   guesses. It compares your probes with the solver's par and names the exact guess
   that ignored an earlier clue ("probe 3 contradicted the feedback from probe 1"). It

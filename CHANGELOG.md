@@ -4,6 +4,30 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **The gauntlet:** an endless run that gets harder at every depth. Take one of three
+  perks after each stage or cash out; getting caught halves the payout. Each
+  difficulty has its own threat rate and top-five board. Start it with `g` in MISSION
+  DATABASE.
+- **Gauntlet seeds:** `g SEED` replays a run's stages as practice, with no rewards or gear.
+- **Deep Diver** achievement for clearing depth 10, and gauntlet figures in the
+  statistics. Gauntlet runs don't affect mission win rates, streaks or adaptive difficulty.
+- Screenshot of the gauntlet (`docs/screenshots/13-gauntlet.svg`).
+
+### Changed
+- Without a campaign, CONTINUE opens MISSION DATABASE and points to the daily challenge
+  and the gauntlet.
+- Save files move to schema v4, which adds depth to scores. Existing scores are kept.
+
+### Fixed
+- **Save loss:** a mission file with an id above 10 made the game treat the save as
+  damaged on the next start, move it aside and begin a new profile.
+- Quitting in the middle of a stage no longer shows a "FAILED" debrief.
+- Being caught while still scanning the network no longer gives a tip about routing too
+  early.
+
 ## [0.2.0] - 2026-11-18
 
 ### Added

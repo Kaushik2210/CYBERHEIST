@@ -85,6 +85,25 @@
     "firewall_update_ticks": 3,
     "backup_credits": 250
   },
+  "gauntlet": {
+    "threat_per_depth": {"easy": 0.35, "normal": 0.12, "hard": 0.05},
+    "base_grace": 26,
+    "grace_drop_per_depth": 0.6,
+    "min_grace": 5,
+    "stage_tick_limit": 120,
+    "score_base": 100,
+    "score_step": 20,
+    "clean_bonus": 50,
+    "payout_rate": 0.2,
+    "xp_rate": 0.05,
+    "caught_payout": 0.5,
+    "cold_trail": 25,
+    "dampener_mult": 0.9,
+    "overclock_mult": 0.9,
+    "slow_clock_ticks": 5,
+    "deep_freeze": 4,
+    "intel_reveals": 2
+  },
   "ui": {
     "min_width": 80,
     "min_height": 24,

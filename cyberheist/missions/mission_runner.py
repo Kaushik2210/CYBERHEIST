@@ -61,6 +61,7 @@ class MissionContext:
         self.log = StageLog("", "")
         self.logs: list[StageLog] = []
         self.debrief = True
+        self.extra_attempts = 0
         self.objective = ""
         self.help_text = ""
         self.found_hidden = False
@@ -221,6 +222,7 @@ def play_firewall(ctx: MissionContext, params: dict[str, Any]) -> None:
                           params.get("attempts", 8) + d["attempt_bonus"],
                           repeats=bool(params.get("repeats", d.get("firewall_repeats", False))),
                           margin=params.get("margin", d.get("firewall_margin")))
+    p.attempts += ctx.extra_attempts
     ctx.puzzle, ctx.stage_kind = p, "firewall"
     ctx.objective = f"Crack the {p.length}-rule firewall chain"
     ctx.help_text = ("Enter rule numbers in order, e.g. '1 4 2 6'. Exact = right rule, right slot."
@@ -269,6 +271,7 @@ def play_cipher(ctx: MissionContext, params: dict[str, Any]) -> None:
     tough = bool(params.get("tough", ctx.difficulty != "easy"))
     p = encryption.generate(ctx.rng.fork(f"cipher-{params['kind']}"), params["kind"],
                             params.get("attempts", 3) + max(0, ctx.diff["attempt_bonus"]), tough=tough)
+    p.attempts += ctx.extra_attempts
     ctx.puzzle, ctx.stage_kind = p, "cipher"
     ctx.objective = f"Decode the {p.kind} intercept"
     ctx.help_text = ("Type the plaintext. 'hint' costs ticks; 'shift N', 'apply KEY' and 'unhex' are lab tools"
@@ -318,6 +321,7 @@ def play_password(ctx: MissionContext, params: dict[str, Any]) -> None:
                           hide_words=bool(params.get("hide_words", d.get("password_hide_words", False))),
                           sum_clue=bool(params.get("sum_clue", d.get("password_sum_clue", False))),
                           margin=params.get("margin", d.get("password_margin")))
+    p.attempts += ctx.extra_attempts
     ctx.puzzle, ctx.stage_kind = p, "password"
     ctx.objective = "Recover the passphrase"
     ctx.help_text = "Marks: + right place, ~ elsewhere in the password, . not in it."
@@ -526,6 +530,41 @@ STAGES: dict[str, Callable[[MissionContext, dict[str, Any]], None]] = {
 }
 
 
+def play_stage(ctx: MissionContext, stage: dict[str, Any], where: str) -> None:
+    """Play one stage under the heading ``where`` (e.g. 'STAGE 1/3'), log it and debrief it."""
+    player = STAGES.get(stage["type"])
+    if player is None:
+        raise ValueError(f"unsupported stage type {stage['type']!r}")
+    ctx.ui.rule()
+    ctx.ui.say(f"{where}: {stage.get('label', stage['type'].upper())}", "accent")
+    params = stage.get("params", {})
+    ctx.patrol_rate = float(params.get("patrol", 0))
+    if ctx.patrol_rate:
+        ctx.ui.warn("Security patrol active: detection climbs with every tick.")
+    ctx.log = StageLog(stage["type"], stage.get("label", stage["type"].title()))
+    before = (ctx.ticks, ctx.meter.level, ctx.wrong_guesses)
+
+    def report() -> None:
+        ctx.log.ticks = ctx.ticks - before[0]
+        ctx.log.detection = ctx.meter.level - before[1]
+        ctx.log.wrong = ctx.wrong_guesses - before[2]
+        ctx.logs.append(ctx.log)
+        if ctx.debrief:
+            facts, tips = summarize(ctx.log, ctx.cfg["detection"])
+            screens.stage_debrief(ctx.ui, where, ctx.log, facts, tips)
+
+    try:
+        player(ctx, params)
+    except MissionFailed:      # a real failure; quitting (Ctrl+C, closed input) isn't debriefed
+        report()
+        raise
+    ctx.log.cleared = True
+    report()
+    ctx.solved[stage["type"]] = ctx.solved.get(stage["type"], 0) + 1
+    ctx.patrol_rate = 0.0
+    ctx.puzzle, ctx.stage_kind = None, ""
+
+
 def run_stages(ctx: MissionContext, stages: list[dict[str, Any]], start: int = 0,
                between: Callable[[MissionContext, int], None] | None = None) -> None:
     """Play stages from ``start``, cooling detection between them. Raises MissionFailed.
@@ -536,31 +575,7 @@ def run_stages(ctx: MissionContext, stages: list[dict[str, Any]], start: int = 0
     for n, stage in enumerate(stages):
         if n < start:
             continue
-        player = STAGES.get(stage["type"])
-        if player is None:
-            raise ValueError(f"unsupported stage type {stage['type']!r}")
-        ctx.ui.rule()
-        ctx.ui.say(f"STAGE {n + 1}/{len(stages)}: {stage.get('label', stage['type'].upper())}", "accent")
-        params = stage.get("params", {})
-        ctx.patrol_rate = float(params.get("patrol", 0))
-        if ctx.patrol_rate:
-            ctx.ui.warn("Security patrol active: detection climbs with every tick.")
-        ctx.log = StageLog(stage["type"], stage.get("label", stage["type"].title()))
-        before = (ctx.ticks, ctx.meter.level, ctx.wrong_guesses)
-        try:
-            player(ctx, params)
-            ctx.log.cleared = True
-        finally:
-            ctx.log.ticks = ctx.ticks - before[0]
-            ctx.log.detection = ctx.meter.level - before[1]
-            ctx.log.wrong = ctx.wrong_guesses - before[2]
-            ctx.logs.append(ctx.log)
-            if ctx.debrief:
-                facts, tips = summarize(ctx.log, ctx.cfg["detection"])
-                screens.stage_debrief(ctx.ui, n + 1, len(stages), ctx.log, facts, tips)
-        ctx.solved[stage["type"]] = ctx.solved.get(stage["type"], 0) + 1
-        ctx.patrol_rate = 0.0
-        ctx.puzzle, ctx.stage_kind = None, ""
+        play_stage(ctx, stage, f"STAGE {n + 1}/{len(stages)}")
         if n < len(stages) - 1:
             ctx.cooldown()
             if between is not None:

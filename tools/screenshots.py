@@ -262,6 +262,28 @@ def scene_debrief() -> list[str]:
     return lines[first - 6:first + 8] + lines[second:]
 
 
+def scene_gauntlet() -> list[str]:
+    """A perk choice a few depths in, then the result card after cashing out."""
+    from cyberheist.interface import screens as scr
+    from cyberheist.systems import gauntlet
+
+    class Diver(CaptureIO):
+        breaks = 0
+
+        def read(self, prompt, auto=None):
+            if "perk 1-3" in prompt:
+                self.breaks += 1
+                return super().read(prompt, lambda: "x" if self.breaks == 4 else "2")
+            return super().read(prompt, auto)
+
+    io, seed = Diver(), 4156356
+    ui = make_ui(io)
+    r = gauntlet.run_gauntlet(ui, seed, CFG, "normal", debrief=False)
+    scr.gauntlet_result(ui, r, seed, int(r.score * CFG["gauntlet"]["xp_rate"]), False, True)
+    lines = io.lines()
+    return lines[next(i for i, line in enumerate(lines) if "DEPTH 4 CLEARED" in line):]
+
+
 SCENES = {
     "01-boot": ("Boot sequence", scene_boot, None),
     "02-main-menu": ("Main menu", scene_menu, None),
@@ -275,6 +297,7 @@ SCENES = {
     "10-mission-complete": ("Mission complete", scene_complete, None),
     "11-daily-challenge": ("Daily challenge score", scene_daily, None),
     "12-debrief": ("Run debrief", scene_debrief, None),
+    "13-gauntlet": ("Gauntlet", scene_gauntlet, None),
 }
 
 

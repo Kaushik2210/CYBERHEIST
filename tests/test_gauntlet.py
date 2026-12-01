@@ -1,0 +1,221 @@
+"""Gauntlet: an endless, escalating run with perks and a cash-out choice."""
+from cyberheist.core.game import Game
+from cyberheist.core.state import load_config
+from cyberheist.database.database import SaveManager
+from cyberheist.interface.theme import Theme
+from cyberheist.interface.ui import UI, ScriptedIO, visible_len
+from cyberheist.systems import gauntlet
+
+CFG = load_config()
+
+
+# -- stages -----------------------------------------------------------------------------
+def test_every_block_of_five_depths_has_each_stage_type_once():
+    for seed in range(20):
+        kinds = [gauntlet.stage_for(seed, d)["type"] for d in range(1, 21)]
+        for start in range(0, 20, 5):
+            assert sorted(kinds[start:start + 5]) == ["cipher", "escape", "firewall", "network", "password"]
+
+
+def test_the_same_seed_always_gives_the_same_stages():
+    def run(seed):
+        return [gauntlet.stage_for(seed, d) for d in range(1, 16)]
+    assert run(7) == run(7) and run(7) != run(8)
+
+
+def test_stages_get_harder_then_hold_at_a_playable_ceiling():
+    def of(kind, first):
+        return next(gauntlet.stage_for(3, d)["params"] for d in range(first, first + 5)
+                    if gauntlet.stage_for(3, d)["type"] == kind)
+    assert of("escape", 1)["rounds"] < of("escape", 11)["rounds"]
+    assert of("password", 1)["digits"] < of("password", 11)["digits"]
+    for kind in ("escape", "password", "firewall", "network"):
+        assert of(kind, 41) == of(kind, 201)
+    from cyberheist.missions.loader import _check_stage
+    for d in range(1, 60):                              # every stage is within the mission-file limits
+        assert _check_stage(d, gauntlet.stage_for(3, d)) == []
+
+
+# -- perks ------------------------------------------------------------------------------
+def test_three_different_perks_are_offered_and_maxed_ones_stop_appearing():
+    for depth in range(1, 40):
+        assert len(set(gauntlet.offers(5, depth, {}))) == 3
+    owned = {"dampener": gauntlet.PERKS["dampener"].limit}
+    assert all("dampener" not in gauntlet.offers(5, d, owned) for d in range(1, 60))
+    everything = {pid: p.limit for pid, p in gauntlet.PERKS.items() if p.limit}
+    assert all(len(gauntlet.offers(5, d, everything)) == 3 for d in range(1, 60))
+
+
+# -- the run ----------------------------------------------------------------------------
+class Chooser(ScriptedIO):
+    """Solves every puzzle perfectly; ``pick(io)`` answers each break between stages."""
+
+    def __init__(self, pick):
+        super().__init__(autopilot=True)
+        self.pick, self.breaks = pick, 0
+
+    def read(self, prompt, auto=None):
+        if "perk 1-3" in prompt:
+            self.breaks += 1
+            answer = self.pick(self)
+            self.output.append(f"<{answer}>")
+            return answer
+        return super().read(prompt, auto)
+
+
+def play(pick=lambda io: "1", seed=11, difficulty="normal", debrief=False):
+    io = Chooser(pick)
+    ui = UI(io, Theme(color=False, unicode=True), animations=False)
+    return gauntlet.run_gauntlet(ui, seed, CFG, difficulty, debrief=debrief), io
+
+
+def test_cashing_out_ends_the_run_and_keeps_the_full_payout():
+    r, io = play(lambda io: "x" if io.breaks == 3 else "1")
+    assert r.cashed_out and r.depth == 3 and len(r.stages) == 3
+    # 100 + 120 + 140 for depths 1-3, plus 50 for each stage with no wrong guesses.
+    assert r.score == 360 + 50 * sum(s.wrong == 0 for s in r.stages)
+    assert r.credits == r.score // 5 + r.bonus_credits
+
+
+def test_getting_caught_keeps_the_score_but_halves_the_payout():
+    r, io = play()
+    assert not r.cashed_out and r.depth == len(r.stages) - 1 and not r.stages[-1].cleared
+    assert r.score > 0 and r.credits == (r.score // 5 + r.bonus_credits) // 2
+    assert r.reason
+
+
+def test_two_stages_of_one_type_are_different_puzzles():
+    r, io = play(lambda io: "x" if io.breaks == 10 else "1", difficulty="easy")
+    assert r.depth == 10
+    chains = [line for line in io.output if "CIPHER LAB" in line]
+    briefs = [io.output[i + 1:i + 5] for i, line in enumerate(io.output) if "PASSPHRASE" in line]
+    assert len(chains) == 2 and len(briefs) == 2 and briefs[0] != briefs[1]
+
+
+def test_bad_input_and_help_at_a_break_ask_again():
+    answers = iter(["9", "banana", "?", "", "2", "x"])
+    r, io = play(lambda io: next(answers))
+    assert r.depth == 2 and sum(r.perks.values()) == 1
+    assert io.text().count("Pick 1, 2 or 3") == 4
+
+
+def after_taking(pid):
+    ctx = gauntlet.new_context(UI(ScriptedIO(), Theme(color=False)), 1, CFG, "normal")
+    run = gauntlet.Run(ctx, 1)
+    ctx.meter.level = 60.0
+    run.take(pid)
+    run.enter(5)
+    return ctx, run
+
+
+def test_every_perk_changes_the_run_as_described():
+    base, base_run = after_taking("intel")
+    assert base.free_reveals == 2
+    assert after_taking("cold_trail")[0].meter.level == 35
+    assert after_taking("decoy")[0].meter.mask_charges == 1
+    assert after_taking("spare_key")[0].extra_attempts == 1
+    assert after_taking("dampener")[0].meter.mult < base.meter.mult
+    assert after_taking("overclock")[0].tick_mult < base.tick_mult
+    assert after_taking("slow_clock")[0].grace == base.grace + 5
+    frozen, frozen_run = after_taking("deep_freeze")
+    frozen_run.cool()
+    base_run.cool()
+    assert frozen.meter.level == base.meter.level - 4
+
+
+def test_every_run_ends_whatever_perk_a_perfect_player_stacks():
+    """No perk build may outlast the rising threat, even for a player who never misreads a clue."""
+    for favourite, perk in gauntlet.PERKS.items():
+        def pick(io, name=perk.name):
+            box = "\n".join(io.output[-12:])
+            return next((n for n in "123" if f"{n}. {name}:" in box), "1")
+        for difficulty in ("easy", "normal", "hard"):
+            r, _ = play(pick, difficulty=difficulty, seed=4)
+            assert 3 <= r.depth < 80, (favourite, difficulty, r.depth)
+
+
+def test_each_depth_says_when_the_clock_starts_to_hurt():
+    r, io = play(lambda io: "x")
+    assert "Threat x1.00. 26 quiet ticks, then every tick adds detection." in io.text()
+
+
+def test_gauntlet_screens_fit_80_columns():
+    r, io = play(lambda io: "x" if io.breaks == 6 else "3", debrief=True)
+    assert "DEBRIEF: DEPTH 1" in io.text()
+    assert max(visible_len(line) for line in io.output) <= 80
+
+
+# -- in the game ------------------------------------------------------------------------
+def run_game(tmp_path, inputs, pick=lambda io: "x" if io.breaks == 2 else "1"):
+    io = Chooser(pick)
+    io.queue.extend(inputs)
+    g = Game(io, tmp_path / "save.db", seed=3, missions=[])
+    g.run()
+    return g, io
+
+
+def board(tmp_path):
+    sm = SaveManager(tmp_path / "save.db")
+    sm.open()
+    rows = sm.load_top_scores(f"{gauntlet.GAUNTLET_KEY}-normal")
+    sm.close()
+    return rows
+
+
+def test_a_gauntlet_run_pays_out_and_lands_on_the_board(tmp_path):
+    g, io = run_game(tmp_path, ["Neo_01", "3", "g", "8"])
+    out = io.text()
+    assert "GAUNTLET COMPLETE" in out and "NEW PERSONAL BEST" in out
+    row = board(tmp_path)[0]
+    assert row["depth"] == 2 and f"Seed {row['seed']}" in out
+    assert g.player.credits > 1000 and g.player.xp > 0
+    _, io2 = run_game(tmp_path, ["3", "b", "8"])
+    assert "GAUNTLET BESTS (NORMAL)" in io2.text() and f"{row['best']:,}" in io2.text()
+
+
+def test_two_runs_use_different_seeds_and_the_best_is_listed_first(tmp_path):
+    run_game(tmp_path, ["Neo_01", "3", "g", "8"], pick=lambda io: "x")
+    run_game(tmp_path, ["3", "g", "8"], pick=lambda io: "x" if io.breaks == 3 else "1")
+    run_game(tmp_path, ["3", "g", "8"], pick=lambda io: "x")
+    rows = board(tmp_path)
+    assert len({r["seed"] for r in rows}) == 3
+    assert [r["depth"] for r in rows] == [3, 1, 1]
+
+
+def test_replaying_a_chosen_seed_is_practice_only(tmp_path):
+    g, io = run_game(tmp_path, ["Neo_01", "3", "g 12345", "8"])
+    out = io.text()
+    assert "Seed 12345" in out and "PRACTICE" in out and "NEW PERSONAL BEST" not in out
+    assert board(tmp_path) == [] and g.player.credits == 1000 and g.player.xp == 0
+    assert g.stats["gauntlet_runs"] == 0
+
+
+def test_a_bad_gauntlet_seed_is_refused_without_starting_a_run(tmp_path):
+    bad = ["g abc", "g -5", "g \u00b2", "g 99999999999999999999"]
+    g, io = run_game(tmp_path, ["Neo_01", "3", *bad, "b", "8"])
+    assert io.text().count("Seeds are whole numbers") == len(bad)
+    assert "glitched" not in io.text() and "DEPTH 1" not in io.text()
+
+
+def test_gauntlet_losses_do_not_count_as_failed_missions(tmp_path):
+    g, io = run_game(tmp_path, ["Neo_01", "3", "g", "8"], pick=lambda io: "1")
+    assert "CONNECTION TERMINATED" not in io.text() and "CAUGHT" in io.text()
+    assert g.stats["missions_attempted"] == g.stats["missions_failed"] == g.stats["fail_streak"] == 0
+    assert g.player.failures == 0
+    assert g.stats["gauntlet_runs"] == 1 and g.stats["gauntlet_best_depth"] >= 3
+    assert g.stats["firewalls_cracked"] + g.stats["passwords_cracked"] >= 1
+    assert ("Gauntlet runs / deepest", f"1 / {int(g.stats['gauntlet_best_depth'])}") in g.stats.dashboard_rows()
+
+
+def test_reaching_depth_ten_unlocks_deep_diver(tmp_path):
+    g, _ = run_game(tmp_path, ["Neo_01", "8"])
+    g.stats.values["gauntlet_best_depth"] = 9
+    assert "deep_diver" not in [a.aid for a in g.tracker.evaluate(g.stats)]
+    g.stats.values["gauntlet_best_depth"] = 10
+    assert "deep_diver" in [a.aid for a in g.tracker.evaluate(g.stats)]
+
+
+def test_continue_without_a_campaign_leads_to_the_playable_modes(tmp_path):
+    _, io = run_game(tmp_path, ["Neo_01", "2", "g", "8"])
+    assert "daily challenge or the gauntlet" in io.text() and "GAUNTLET COMPLETE" in io.text()
+    assert "mission_data.py is missing" not in io.text()

@@ -17,7 +17,8 @@ def win(stats, mid=1, ticks=20, par=10, peak=30, solved=None):
 def test_spec_achievements_exist():
     assert [a.name for a in ACHIEVEMENTS] == [
         "First Breach", "Ghost Mode", "Cipher Master", "Speed Demon",
-        "Digital Phantom", "Black Market Regular", "Zero Day Legend"]
+        "Digital Phantom", "Black Market Regular", "Zero Day Legend",
+        "Deep Diver"]   # the spec's seven, then additions
 
 
 def test_record_mission_counters():

@@ -131,3 +131,22 @@ def test_debrief_off_prints_nothing_but_still_records():
     r, io = play([{"type": "shell"}, {"type": "escape"}], autopilot=True, debrief=False)
     assert r.success and "DEBRIEF" not in io.text() and "RUN SUMMARY" not in io.text()
     assert len(r.stages) == 2 and r.stages[0].commands >= 3
+
+
+def test_quitting_mid_stage_is_not_debriefed_as_a_failure():
+    import pytest
+
+    class Closed(ScriptedIO):
+        def read(self, prompt, auto=None):
+            raise EOFError
+
+    io = Closed()
+    with pytest.raises(EOFError):
+        run_mission(UI(io, Theme(color=False), animations=False), GameRNG(1), CFG,
+                    mission([{"type": "network"}]), "normal")
+    assert "DEBRIEF" not in io.text()
+
+
+def test_being_caught_while_scanning_is_not_called_routing_early():
+    _, tips = summarize(StageLog("network", "Grid", scans=1, scans_needed=4), DET)
+    assert not any("You routed" in t for t in tips)

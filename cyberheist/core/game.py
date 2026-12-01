@@ -17,7 +17,7 @@ from cyberheist.interface.menus import Menu
 from cyberheist.interface.theme import Theme
 from cyberheist.interface.ui import UI, ConsoleIO, ScriptedIO
 from cyberheist.missions.mission_runner import Mission, MissionContext, run_mission
-from cyberheist.systems import adaptive
+from cyberheist.systems import adaptive, gauntlet
 from cyberheist.systems.achievements import AchievementTracker, notify
 from cyberheist.systems.daily import DAILY_KEY, DAILY_VERSION, build_daily, daily_seed, run_seed, score_run
 from cyberheist.systems.black_market import BlackMarket
@@ -192,7 +192,8 @@ class Game:
     def continue_operation(self) -> None:
         """Resume a checkpoint, or start the next unlocked mission."""
         if not self.missions:
-            self.ui.warn("No missions are installed (missions/mission_data.py is missing).")
+            self.ui.info("There's no campaign yet. Play the daily challenge or the gauntlet instead.")
+            self.mission_database()
             return
         for m in self.missions:
             cp = self.progress[m.mid].get("checkpoint")
@@ -206,7 +207,7 @@ class Game:
         self.ui.ok("Campaign complete. Replay any mission from the MISSION DATABASE.")
 
     def mission_database(self) -> None:
-        """List missions and today's daily challenge; pick one to brief and play."""
+        """List missions, the daily challenge and the gauntlet; pick one to play."""
         while True:
             if self.missions:
                 screens.mission_database(self.ui, self.missions, self.progress)
@@ -220,15 +221,26 @@ class Game:
             difficulty = self.settings.get("difficulty")
             screens.daily_board(self.ui, self.save.load_scores(f"{DAILY_KEY}-{difficulty}"),
                                 daily_seed(self.today()), difficulty)
-            raw = self.ui.prompt("mission #, d = daily challenge, b = back")
+            screens.gauntlet_board(self.ui, self.save.load_top_scores(f"{gauntlet.GAUNTLET_KEY}-{difficulty}"),
+                                   difficulty)
+            raw = self.ui.prompt("mission #, d = daily, g = gauntlet, b = back")
             if raw.lower() in ("b", "back", ""):
                 return
             if raw.lower() == "d":
                 self.play_daily()
                 return
+            verb, _, arg = raw.lower().partition(" ")
+            if verb == "g":
+                chosen = gauntlet.parse_seed(arg.strip()) if arg.strip() else None
+                if arg.strip() and chosen is None:
+                    self.ui.warn(f"Seeds are whole numbers from 1 to {gauntlet.MAX_SEED}. Example: g 12345")
+                    continue
+                self.play_gauntlet(chosen)
+                return
             if raw == "?":
-                self.ui.info("Type a mission number to see its briefing and play it, or 'd' for the "
-                             "daily challenge: the same run for everyone today, best score kept.")
+                self.ui.info("Type a mission number to see its briefing and play it.")
+                self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
+                self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
                 continue
             m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
             if m is None:
@@ -435,6 +447,40 @@ class Game:
                                   len(r.items_used), credits if r.success else 0)
         self.ui.alert()
         self._adapt()
+        self._achievements()
+        self.persist()
+        self.ui.wait()
+
+    def play_gauntlet(self, chosen_seed: int | None = None) -> None:
+        """Play the gauntlet. A chosen seed is practice: its puzzles can be learned in advance,
+        so it pays nothing, sets no record, and neither uses nor benefits from gear."""
+        practice = chosen_seed is not None
+        difficulty = self.settings.get("difficulty")
+        seed = chosen_seed or self.rng.fork(f"gauntlet-{int(self.stats['gauntlet_runs'])}").seed
+        screens.gauntlet_intro(self.ui, seed, difficulty, practice)
+        if not self.ui.confirm("Enter the gauntlet?", lambda: "y"):
+            self.ui.info("Gauntlet postponed.")
+            return
+        self.player.last_seed = seed
+        r = gauntlet.run_gauntlet(self.ui, seed, self.cfg, difficulty, None if practice else self.inventory,
+                                  debrief=self.settings.get("debrief"))
+        xp = int(r.score * self.cfg["gauntlet"]["xp_rate"])
+        new_best = leveled = False
+        pl, prog = self.player, self.cfg["progression"]
+        if not practice:
+            if r.depth:
+                key = f"{gauntlet.GAUNTLET_KEY}-{difficulty}"
+                top = self.save.load_top_scores(key, limit=1)
+                new_best = not top or r.score > top[0]["best"]
+                self.save.record_score(key, seed, r.score, r.ticks, r.peak, self.today().isoformat(), r.depth)
+            leveled = pl.add_xp(xp, prog["xp_thresholds"])
+            pl.add_credits(r.credits)
+            pl.play_ticks += r.ticks
+            self.stats.record_gauntlet(r.depth, r.ticks, r.peak, r.wrong, r.solved, len(r.items_used), r.credits)
+        self.ui.alert()
+        screens.gauntlet_result(self.ui, r, seed, xp, practice, new_best)
+        if leveled:
+            self.ui.ok(f"RANK UP: {pl.level} {pl.title(prog['level_titles'])}")
         self._achievements()
         self.persist()
         self.ui.wait()

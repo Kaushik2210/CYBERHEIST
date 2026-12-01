@@ -111,7 +111,7 @@ def summarize(log: StageLog, det: dict[str, Any]) -> tuple[list[str], list[str]]
         if log.tough and log.scans and log.detection >= 20:
             tips.append(f"Scans cost +{det['network_scan']} detection each here, double for hidden-node "
                         "layers. A Data Scanner from the black market reveals hidden nodes for free.")
-        if log.scans < log.scans_needed:
+        if log.route and log.scans < log.scans_needed:
             tips.append(f"You routed after {log.scans} of {log.scans_needed} scans. The full map can hold "
                         "hidden nodes with safer paths.")
     elif log.kind == "escape" and log.rounds:
