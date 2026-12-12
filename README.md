@@ -4,6 +4,7 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![No dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+[![PyPI](https://img.shields.io/pypi/v/cyberheist)](https://pypi.org/project/cyberheist/)
 [![Release](https://img.shields.io/github/v/release/Kaushik2210/CYBERHEIST)](https://github.com/Kaushik2210/CYBERHEIST/releases)
 
 **THINK LIKE A HACKER. MOVE LIKE A GHOST. LEAVE NO TRACE.**
