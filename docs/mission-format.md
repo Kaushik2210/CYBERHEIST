@@ -32,7 +32,7 @@ many problems it found.
 
 | Key | Type | Meaning |
 |---|---|---|
-| `id` | integer | Mission number. Ids should run 1, 2, 3… without gaps. Mission 1 starts unlocked; each clear unlocks the next. |
+| `id` | integer | Mission number. Ids should run 1, 2, 3… without gaps. Id 1 is the bundled Training Grid, so campaign missions start at 2. Mission 1 starts unlocked; each clear unlocks the next. |
 | `title` | text | Shown in the database and briefing. |
 | `tier` | text | A short label, such as `Training` or `Corporate`. |
 | `intro` | text | One or two lines of story shown above the briefing. |

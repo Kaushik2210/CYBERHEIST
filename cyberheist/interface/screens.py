@@ -157,7 +157,8 @@ def run_summary(ui: UI, logs: list[Any], leak: Any, det: dict[str, Any]) -> None
             ui.say("    " + line, "dim")
 
 
-def gauntlet_intro(ui: UI, seed: int, difficulty: str, practice: bool) -> None:
+def gauntlet_intro(ui: UI, seed: int, difficulty: str, practice: bool, title: str = "THE GAUNTLET",
+                   note: str = "") -> None:
     """Rules shown before a gauntlet run."""
     lines = ["An endless break-in. Each depth is one stage, and detection rises faster",
              "the deeper you go. After every stage, take one of three perks or cash out.", "",
@@ -165,20 +166,29 @@ def gauntlet_intro(ui: UI, seed: int, difficulty: str, practice: bool) -> None:
              f"Seed {seed}  |  {difficulty.upper()}"]
     if practice:
         lines.append(ui.paint("PRACTICE: a chosen seed pays nothing, sets no record and uses no gear.", "warn"))
-    ui.box("THE GAUNTLET", lines)
+    if note:
+        lines.append(note)
+    ui.box(title, lines)
 
 
-def gauntlet_result(ui: UI, r: Any, seed: int, xp: int, practice: bool, new_best: bool) -> None:
+def gauntlet_result(ui: UI, r: Any, seed: int, xp: int, practice: bool, new_best: bool,
+                    paid: bool = True, weekly: bool = False) -> None:
     """Result card after a gauntlet run."""
     lines = [r.reason, "", f"Depth cleared   {r.depth}", f"Score           {r.score:,}",
              f"Peak detection  {r.peak:.0f}%", f"Ticks           {r.ticks:.0f}"]
     if practice:
         lines += ["", ui.paint("PRACTICE run: nothing saved.", "warn")]
+    elif not paid:
+        lines += ["", "No payout: this week's reward was already claimed.",
+                  "Your score still counts for this week's board."]
     else:
         lines.append(f"Payout          +{xp:,} XP, +{r.credits:,} cr" + ("" if r.cashed_out else " (halved)"))
         if new_best:
             lines += ["", ui.paint("NEW PERSONAL BEST!", "ok")]
-    lines += ["", f"Seed {seed}: type 'g {seed}' in MISSION DATABASE to practise it or challenge a friend."]
+    if weekly:
+        lines += ["", "Everyone on this difficulty gets this run until Sunday. Type 'w' to try again."]
+    else:
+        lines += ["", f"Seed {seed}: type 'g {seed}' in MISSION DATABASE to practise it or challenge a friend."]
     ui.box("GAUNTLET COMPLETE" if r.cashed_out else "CAUGHT", lines, role="ok" if r.cashed_out else "danger")
 
 
@@ -191,3 +201,27 @@ def gauntlet_board(ui: UI, rows: list[dict[str, Any]], difficulty: str) -> None:
     ui.table(["#", "SCORE", "DEPTH", "PEAK", "DATE", "SEED"],
              [(i, f"{r['best']:,}", r["depth"], f"{r['peak']:.0f}%", r["played_on"], r["seed"])
               for i, r in enumerate(rows, 1)])
+
+
+TIPS = {
+    "network": ["Type 'scan' to reveal the map one layer at a time, 'routes' to compare paths,",
+                "then 'route N' to commit. Lower risk means less detection. A node marked *",
+                "is locked: crack its short firewall first."],
+    "firewall": ["Guess the rule order by typing rule numbers, like '1 4 2 6'.",
+                 "'exact' = right rule in the right slot; 'partial' = right rule, wrong slot.",
+                 "A guess that fits every earlier result costs only half the detection."],
+    "cipher": ["Type the decoded message. 'hint' helps but costs ticks.",
+               "Lab tools test ideas first: 'shift N' (Caesar), 'apply KEY' (Vigenere), 'unhex'."],
+    "password": ["Type a whole passphrase that fits the pattern shown.",
+                 "After each guess: + right place, ~ in the password but elsewhere, . not in it."],
+    "escape": ["The countdown never stops. Answer each round with a number, lane or code.",
+               "Codes and lane orders vanish when you press ENTER: memorise them first."],
+}
+
+
+def first_time_tip(ui: UI, kind: str) -> None:
+    """How a challenge type works, shown before the player's first stage of that type."""
+    lines = TIPS.get(kind)
+    if lines:
+        ui.box(f"NEW: {kind.upper()}", lines + ["", "Type ? at any prompt for help. This tip shows until you clear one."],
+               role="warn")

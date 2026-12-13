@@ -1,8 +1,9 @@
 """Gauntlet: an endless run that keeps getting harder, with a perk after every stage."""
 from __future__ import annotations
 
+import datetime as dt
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Iterable
 
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import MissionFailed
@@ -16,6 +17,7 @@ from cyberheist.systems.inventory import Inventory
 # Each version keeps its own score boards.
 GAUNTLET_VERSION = 1
 GAUNTLET_KEY = f"gauntlet-v{GAUNTLET_VERSION}"
+WEEKLY_KEY = f"weekly-v{GAUNTLET_VERSION}"
 MAX_SEED = 0x7FFFFFFF
 
 BLOCK = ("network", "firewall", "cipher", "password", "escape")
@@ -32,6 +34,23 @@ def parse_seed(text: str) -> int | None:
         return None
     seed = int(text)
     return seed if 1 <= seed <= MAX_SEED else None
+
+
+def week_code(day: dt.date) -> str:
+    """The ISO week a day falls in, e.g. '2026-W50'. Weeks run Monday to Sunday."""
+    year, week, _ = day.isocalendar()
+    return f"{year}-W{week:02d}"
+
+
+def week_key(day: dt.date) -> int:
+    """The week as a number for the score board, e.g. 202650."""
+    year, week, _ = day.isocalendar()
+    return year * 100 + week
+
+
+def weekly_seed(day: dt.date) -> int:
+    """The seed everyone plays this week: the week plus the gauntlet version, e.g. 20265001."""
+    return week_key(day) * 100 + GAUNTLET_VERSION
 
 
 def stage_for(seed: int, depth: int) -> dict[str, Any]:
@@ -195,10 +214,12 @@ def _choose(ui: UI, run: Run, depth: int, score: int) -> str | None:
 
 
 def run_gauntlet(ui: UI, seed: int, cfg: dict[str, Any], difficulty: str = "normal",
-                 inventory: Inventory | None = None, debrief: bool = True) -> GauntletResult:
+                 inventory: Inventory | None = None, debrief: bool = True,
+                 tips: Iterable[str] = ()) -> GauntletResult:
     """Play stages until the player cashes out or gets caught."""
     ctx = new_context(ui, seed, cfg, difficulty, inventory)
     ctx.debrief = debrief
+    ctx.tips = set(tips)
     run = Run(ctx, seed)
     depth = score = 0
     cashed_out, reason = False, "Cashed out."

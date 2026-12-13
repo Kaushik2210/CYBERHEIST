@@ -6,6 +6,8 @@ and then ``~/.cyberheist/missions/``. See docs/mission-format.md for the format.
 from __future__ import annotations
 
 import tomllib
+from importlib import resources
+from importlib.resources.abc import Traversable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -13,7 +15,8 @@ from typing import Any
 from cyberheist.challenges import encryption, network
 from cyberheist.missions.mission_runner import STAGES, Mission
 
-BUNDLED_DIR = Path(__file__).resolve().parent / "campaign"
+# A Traversable rather than a Path, so bundled missions load from a zip (cyberheist.pyz) too.
+BUNDLED_DIR = resources.files("cyberheist.missions") / "campaign"
 USER_DIR = Path.home() / ".cyberheist" / "missions"
 FORMAT_URL = "https://github.com/Kaushik2210/CYBERHEIST#adding-the-campaign"
 
@@ -184,7 +187,7 @@ def parse_mission(data: dict[str, Any], source: str = "<data>") -> Mission:
         completion=data["completion"], **extra)
 
 
-def load_file(path: Path) -> Mission:
+def load_file(path: Path | Traversable) -> Mission:
     """Read and check one mission file. Raises MissionFileError."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
@@ -195,7 +198,7 @@ def load_file(path: Path) -> Mission:
     return parse_mission(data, path.name)
 
 
-def load_dirs(*dirs: Path) -> LoadResult:
+def load_dirs(*dirs: Path | Traversable) -> LoadResult:
     """Load every ``*.toml`` in the folders, in order. Later folders can't reuse an id.
 
     Bad files are reported and skipped rather than stopping the game.
@@ -204,7 +207,8 @@ def load_dirs(*dirs: Path) -> LoadResult:
     for d in dirs:
         if not d.is_dir():
             continue
-        for path in sorted(d.glob("*.toml")):
+        for path in sorted((f for f in d.iterdir() if f.name.endswith(".toml") and f.is_file()),
+                           key=lambda f: f.name):
             result.files += 1
             try:
                 m = load_file(path)
@@ -245,7 +249,7 @@ def playtest(mission: Mission, seeds: range = range(5),
     return out
 
 
-def check_report(dirs: list[Path], seeds: int = 5) -> tuple[list[str], bool]:
+def check_report(dirs: list[Path | Traversable], seeds: int = 5) -> tuple[list[str], bool]:
     """Text report for ``cyberheist --check-missions``. Returns (lines, all_ok)."""
     res = load_dirs(*dirs)
     lines = [f"Checked {res.files} mission file(s) in: " + ", ".join(str(d) for d in dirs)]

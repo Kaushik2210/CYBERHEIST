@@ -4,6 +4,25 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Training Grid:** a bundled tutorial mission (id 1), so new players can press CONTINUE
+  and start playing. Campaign missions now start at id 2.
+- **First-time tips:** before a player's first stage of each challenge type, a short box
+  explains how it works. Tips stop once that type has been cleared.
+- **The weekly gauntlet:** press `w` in MISSION DATABASE. One run for everyone from Monday
+  to Sunday, with its own board. The first run each week pays out.
+- **One-file download:** every release attaches `cyberheist.pyz`, the whole game in one
+  file. Run it with `python cyberheist.pyz`, no pip needed.
+- **Animated demo** at the top of the README (`docs/demo.svg`), recorded from a real run.
+- Releases are now created automatically when a version tag is pushed, with notes from
+  this changelog.
+
+### Changed
+- The game reads its settings, save schema and bundled missions through
+  `importlib.resources`, so it runs from a zip file.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

@@ -14,12 +14,14 @@ locally: every "network", password and file is generated game data. There is no
 networking and no real tool or target anywhere in the code.
 
 <p align="center">
-  <img src="docs/screenshots/01-boot.svg" alt="Boot sequence and CYBERHEIST logo" width="720">
+  <img src="docs/demo.svg" alt="Animated demo: a gauntlet run with a firewall, a cipher, a perk choice and a cash-out" width="720">
 </p>
+<p align="center"><sub>A real recorded session, replayed. Regenerate it with <code>python tools/demo.py</code>.</sub></p>
 
-> **Status:** the engine, all challenge types except extraction, the systems and the
-> full menu are built and tested. The 10-mission campaign and the data-extraction challenge (`cyberheist/challenges/extraction.py`) are **not written
-> yet**, but missions can now be written as plain TOML files (see
+> **Status:** the engine, every challenge type except data extraction, all game systems,
+> a training mission, the daily challenge and the gauntlet are built and tested. The
+> campaign missions and data extraction (`cyberheist/challenges/extraction.py`) are
+> **not written yet**. Missions are plain TOML files (see
 > [Adding the campaign](#adding-the-campaign)). See [Known limitations](#known-limitations).
 
 ## Screenshots
@@ -59,6 +61,9 @@ Captured from real game runs with `python tools/screenshots.py`.
   three perks (eight in total) or cash out. Getting caught keeps your score but halves
   the payout. Your top five runs per difficulty are saved. Every permanent perk has a
   cap, and a test checks that runs end on every difficulty, whichever perk you favour.
+- **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
+  the same gauntlet run from Monday to Sunday, with its own board. The first run each
+  week pays out. Later runs can still raise your best.
 - **Share a run.** The result card shows the run's seed. `g SEED` plays the same stages
   again, or a friend can play them on the same difficulty and game version. A chosen
   seed is practice only: it pays nothing, sets no record and uses no gear.
@@ -104,6 +109,16 @@ with other installed packages. To update later:
 ```bash
 pipx upgrade cyberheist
 ```
+
+**No pip?** Download `cyberheist.pyz` from the
+[latest release](https://github.com/Kaushik2210/CYBERHEIST/releases/latest) and run it with any
+Python 3.11 or newer:
+
+```bash
+python cyberheist.pyz
+```
+
+It's the whole game in one file. Saves go to the same place as an installed copy.
 
 To install the latest code from GitHub instead of PyPI:
 
@@ -209,6 +224,10 @@ Black market: `buy N`, `equip N`, `unequip N`, `b`. Up to 2 passives equipped.
 
 ## Adding the campaign
 
+The game ships one mission: **Training Grid** (id 1), a short tutorial run that new
+players reach straight from CONTINUE. Campaign missions start at id 2. The first time a
+player meets each challenge type, a short tip explains how it works.
+
 Missions are plain TOML files, one per mission, so you can write them without touching
 Python. The game reads `cyberheist/missions/campaign/` and then `~/.cyberheist/missions/`:
 
@@ -248,9 +267,9 @@ option (using small test missions, since the campaign is not installed).
 ## Known limitations
 
 
-- **No campaign yet.** Missions 1–10 are not written, so CONTINUE and MISSION DATABASE
-  report that no missions are installed. Add mission files to fix that. The scripted campaign test from §11 cannot
-  run until they exist.
+- **No campaign yet.** Only the Training Grid ships. Campaign missions (id 2 onwards)
+  aren't written, so after training CONTINUE points players to the daily challenge and the
+  gauntlet. The scripted campaign test from §11 can't run until they exist.
 - **No data extraction.** Missions 4, 5, 8 and 10 need it. Until it exists, the Data
   Scanner reveals hidden network nodes instead of hidden files.
 - Sound is the terminal bell only, and off by default.

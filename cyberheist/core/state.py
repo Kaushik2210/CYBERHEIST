@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import copy
 import json
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
-CONFIG_PATH = ROOT / "config" / "settings.json"
+# Read through importlib.resources so the game also runs from a zip (cyberheist.pyz).
+CONFIG_FILE = resources.files("cyberheist.config") / "settings.json"
 
 VALID_THEMES = ("green", "amber", "cyan")
 VALID_DIFFICULTIES = ("easy", "normal", "hard")
@@ -30,10 +31,9 @@ class ScriptExhausted(Exception):
 
 
 def load_config(path: Path | None = None) -> dict[str, Any]:
-    """Load the balance/config file and return it as a dict."""
-    target = path or CONFIG_PATH
-    with open(target, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+    """Load the balance/config file (the bundled one unless ``path`` is given) as a dict."""
+    source = Path(path) if path else CONFIG_FILE
+    return json.loads(source.read_text(encoding="utf-8"))
 
 
 class Settings:

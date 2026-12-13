@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from importlib import resources
 import shutil
 import sqlite3
 import time
@@ -12,7 +13,8 @@ from typing import Any, Iterator
 
 from cyberheist.core.player import Player
 
-SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+# Read through importlib.resources so saves also work when the game runs from a zip.
+SCHEMA_PATH = resources.files("cyberheist.database") / "schema.sql"
 
 # version -> SQL applied to reach that version. Version 1 is schema.sql.
 MIGRATIONS: dict[int, str] = {
@@ -309,6 +311,12 @@ class SaveManager:
         rows = self.conn.execute("SELECT * FROM scores WHERE run_key = ? ORDER BY seed DESC LIMIT ?",
                                  (run_key, limit))
         return [dict(r) for r in rows]
+
+    def get_score(self, run_key: str, seed: int) -> dict[str, Any] | None:
+        """The stored best for one run, or None if it was never played."""
+        assert self.conn is not None
+        row = self.conn.execute("SELECT * FROM scores WHERE run_key = ? AND seed = ?", (run_key, seed)).fetchone()
+        return dict(row) if row else None
 
     def load_top_scores(self, run_key: str, limit: int = 5) -> list[dict[str, Any]]:
         """Highest scores for a run type, best first."""

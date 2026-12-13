@@ -1,4 +1,6 @@
 """Gauntlet: an endless, escalating run with perks and a cash-out choice."""
+import datetime as dt
+
 from cyberheist.core.game import Game
 from cyberheist.core.state import load_config
 from cyberheist.database.database import SaveManager
@@ -219,3 +221,68 @@ def test_continue_without_a_campaign_leads_to_the_playable_modes(tmp_path):
     _, io = run_game(tmp_path, ["Neo_01", "2", "g", "8"])
     assert "daily challenge or the gauntlet" in io.text() and "GAUNTLET COMPLETE" in io.text()
     assert "mission_data.py is missing" not in io.text()
+
+
+# -- the weekly gauntlet ----------------------------------------------------------------
+def test_a_week_runs_monday_to_sunday_and_follows_iso_weeks_over_new_year():
+    mon, sun, next_mon = dt.date(2026, 12, 7), dt.date(2026, 12, 13), dt.date(2026, 12, 14)
+    assert gauntlet.week_code(mon) == gauntlet.week_code(sun) == "2026-W50"
+    assert gauntlet.weekly_seed(mon) == gauntlet.weekly_seed(sun) != gauntlet.weekly_seed(next_mon)
+    assert gauntlet.week_code(dt.date(2027, 1, 1)) == "2026-W53"          # still 2026's last ISO week
+    assert gauntlet.weekly_seed(dt.date(2027, 1, 1)) == gauntlet.weekly_seed(dt.date(2026, 12, 28))
+    assert gauntlet.parse_seed(str(gauntlet.weekly_seed(mon))) == gauntlet.weekly_seed(mon)
+
+
+def weekly_game(tmp_path, inputs, day=dt.date(2026, 12, 9), pick=lambda io: "x" if io.breaks == 2 else "1"):
+    io = Chooser(pick)
+    io.queue.extend(inputs)
+    g = Game(io, tmp_path / "save.db", seed=3, missions=[], today=lambda: day)
+    g.run()
+    return g, io
+
+
+def weekly_board(tmp_path, difficulty="normal"):
+    sm = SaveManager(tmp_path / "save.db")
+    sm.open()
+    rows = sm.load_top_scores(f"{gauntlet.WEEKLY_KEY}-{difficulty}")
+    sm.close()
+    return rows
+
+
+def test_the_weekly_gauntlet_pays_once_a_week_and_keeps_the_best(tmp_path):
+    g, io = weekly_game(tmp_path, ["Neo_01", "3", "w", "8"])
+    seed = gauntlet.weekly_seed(dt.date(2026, 12, 9))
+    out = io.text()
+    assert "WEEKLY GAUNTLET 2026-W50" in out and f"Seed {seed}" in out and "NEW PERSONAL BEST" in out
+    paid = g.player.credits
+    assert paid > 1000
+    row = weekly_board(tmp_path)[0]
+    assert row["seed"] == 202650 and row["depth"] == 2 and row["plays"] == 1
+
+    # Same week, deeper run: a better score is kept, but the reward was already claimed.
+    g2, io2 = weekly_game(tmp_path, ["3", "w", "8"], day=dt.date(2026, 12, 13),
+                          pick=lambda io: "x" if io.breaks == 3 else "1")
+    assert "already claimed" in io2.text() and g2.player.credits == paid
+    row = weekly_board(tmp_path)[0]
+    assert row["depth"] == 3 and row["plays"] == 2
+
+    # A new week is a new seed with a new reward.
+    g3, io3 = weekly_game(tmp_path, ["3", "w", "8"], day=dt.date(2026, 12, 14))
+    assert "2026-W51" in io3.text() and g3.player.credits > paid
+    assert len(weekly_board(tmp_path)) == 2
+
+
+def test_the_mission_database_shows_this_weeks_standing(tmp_path):
+    _, io = weekly_game(tmp_path, ["Neo_01", "3", "b", "8"])
+    assert "Weekly gauntlet 2026-W50: not played yet" in io.text()
+    weekly_game(tmp_path, ["3", "w", "8"])
+    _, io = weekly_game(tmp_path, ["3", "b", "8"])
+    assert "Weekly gauntlet 2026-W50: your best" in io.text() and "depth 2" in io.text()
+
+
+def test_the_weekly_run_uses_the_same_stages_for_everyone(tmp_path):
+    a, io_a = weekly_game(tmp_path / "a", ["Ana_01", "3", "w", "8"])
+    b, io_b = weekly_game(tmp_path / "b", ["Ben_02", "3", "w", "8"])
+    stages_a = [line for line in io_a.output if line.startswith("DEPTH ")]
+    stages_b = [line for line in io_b.output if line.startswith("DEPTH ")]
+    assert stages_a == stages_b and len(stages_a) >= 2

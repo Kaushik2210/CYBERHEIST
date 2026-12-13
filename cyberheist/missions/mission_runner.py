@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from cyberheist.challenges import encryption, escape, firewall, network, password
 from cyberheist.challenges.detection import DetectionMeter
@@ -61,6 +61,7 @@ class MissionContext:
         self.log = StageLog("", "")
         self.logs: list[StageLog] = []
         self.debrief = True
+        self.tips: set[str] = set()
         self.extra_attempts = 0
         self.objective = ""
         self.help_text = ""
@@ -535,6 +536,9 @@ def play_stage(ctx: MissionContext, stage: dict[str, Any], where: str) -> None:
     player = STAGES.get(stage["type"])
     if player is None:
         raise ValueError(f"unsupported stage type {stage['type']!r}")
+    if stage["type"] in ctx.tips:
+        screens.first_time_tip(ctx.ui, stage["type"])
+        ctx.tips.discard(stage["type"])
     ctx.ui.rule()
     ctx.ui.say(f"{where}: {stage.get('label', stage['type'].upper())}", "accent")
     params = stage.get("params", {})
@@ -645,8 +649,11 @@ def evaluate_optionals(mission: Mission, ctx: MissionContext) -> list[str]:
 def run_mission(ui: UI, rng: GameRNG, cfg: dict[str, Any], mission: Mission, difficulty: str = "normal",
                 inventory: Inventory | None = None, checkpoint: dict[str, Any] | None = None,
                 between: Callable[[MissionContext, int], None] | None = None,
-                debrief: bool = True) -> MissionResult:
+                debrief: bool = True, tips: Iterable[str] = ()) -> MissionResult:
     """Play a whole mission (optionally resuming a checkpoint) and return the result.
+
+    ``tips`` names stage types to explain before their first stage (types the player
+    has never cleared).
 
     With ``debrief`` each stage ends with a short report, and a run of several stages
     ends with a summary table. The logs are on ``MissionResult.stages`` either way.
@@ -654,6 +661,7 @@ def run_mission(ui: UI, rng: GameRNG, cfg: dict[str, Any], mission: Mission, dif
     ctx = MissionContext(ui, rng, cfg, difficulty, mission.grace_ticks, mission.max_ticks,
                          inventory=inventory, events=mission.events)
     ctx.debrief = debrief
+    ctx.tips = set(tips)
     start = 0
     if checkpoint:
         start = int(checkpoint.get("stage", 0))

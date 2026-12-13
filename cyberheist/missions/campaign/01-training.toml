@@ -1,0 +1,52 @@
+# Bundled training mission: the first thing a new player can play.
+# Campaign missions added later start at id 2. See docs/mission-format.md.
+
+id = 1
+title = "Training Grid"
+tier = "Training"
+intro = "A simulated grid built for new operators. Nothing here is real, and nothing here bites."
+briefing = "Learn the shell, open one lock, read one intercept, then get out before the countdown ends."
+primary = ["Finish orientation", "Open the practice firewall", "Decode the practice intercept", "Escape the grid"]
+completion = "Training complete. The simulation resets behind you. The real work starts now."
+
+par_ticks = 45
+grace_ticks = 70
+max_ticks = 200
+reward_xp = 300
+reward_credits = 500
+events = false
+
+[[stages]]
+type = "shell"
+label = "Orientation"
+
+[[stages]]
+type = "firewall"
+label = "Practice firewall"
+params = { pool = 6, length = 4 }
+
+[[stages]]
+type = "cipher"
+label = "Practice intercept"
+params = { kind = "caesar" }
+
+[[stages]]
+type = "escape"
+label = "Way out"
+params = { rounds = 3 }
+
+[[optional]]
+id = "quick"
+text = "Finish in 45 ticks or fewer"
+kind = "max_ticks"
+value = 45
+xp = 100
+credits = 150
+
+[[optional]]
+id = "clean"
+text = "No wrong guesses"
+kind = "no_wrong"
+value = 0
+xp = 100
+credits = 150

@@ -120,20 +120,23 @@ By contributing, you agree that your contributions are licensed under the
 
 ## Releasing (maintainers)
 
-Releases go to [PyPI](https://pypi.org/p/cyberheist) through
+Releases go to [PyPI](https://pypi.org/p/cyberheist) and GitHub through
 `.github/workflows/release.yml`, using trusted publishing, so no API token is stored
 anywhere.
 
 1. Bump `__version__` in `cyberheist/__init__.py` and move the changelog's
    "Unreleased" section under the new version number.
 2. Run the tests, then commit.
-3. Tag and push: `git tag -a v0.2.0 -m "CYBERHEIST 0.2.0"` and `git push origin v0.2.0`.
+3. Tag and push: `git tag -a v0.4.0 -m "CYBERHEIST 0.4.0"` and `git push origin v0.4.0`.
    The workflow tests, builds and checks the package, makes sure the tag matches the
-   version, and publishes it.
+   version, and publishes it to PyPI. Then it creates the GitHub release, with notes taken
+   from that version's changelog section (`tools/release_notes.py`). It attaches the wheel,
+   the source and `cyberheist.pyz`, the one-file game built by `tools/build_pyz.py`.
 
 To rehearse, run the workflow by hand from the Actions tab: it publishes to TestPyPI.
 
-One-time setup: on pypi.org (and test.pypi.org) add a pending trusted publisher for the
-project `cyberheist` with owner `Kaushik2210`, repository `CYBERHEIST`, workflow
-`release.yml`, and environment `pypi` (`testpypi` on TestPyPI). Then create the
-`pypi` and `testpypi` environments under the repository's Settings → Environments.
+PyPI already trusts this repository's `release.yml` (environment `pypi`). To rehearse
+on TestPyPI, add the same publisher there first, with environment `testpypi`.
+
+The README demo (`docs/demo.svg`) is a recorded session: regenerate it with
+`python tools/demo.py` when screens change.

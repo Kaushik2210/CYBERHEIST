@@ -22,7 +22,7 @@ from cyberheist.systems.achievements import AchievementTracker, notify
 from cyberheist.systems.daily import DAILY_KEY, DAILY_VERSION, build_daily, daily_seed, run_seed, score_run
 from cyberheist.systems.black_market import BlackMarket
 from cyberheist.systems.inventory import Inventory
-from cyberheist.systems.statistics import Statistics
+from cyberheist.systems.statistics import STAGE_KEYS, Statistics
 
 MAIN_OPTIONS = [
     ("new", "NEW GAME"), ("continue", "CONTINUE OPERATION"), ("database", "MISSION DATABASE"),
@@ -204,7 +204,8 @@ class Game:
             if self.progress[m.mid]["status"] == "available":
                 self.play(m)
                 return
-        self.ui.ok("Campaign complete. Replay any mission from the MISSION DATABASE.")
+        self.ui.ok("You've cleared every installed mission. Replay one from MISSION DATABASE, "
+                   "or try the daily challenge and the gauntlet there.")
 
     def mission_database(self) -> None:
         """List missions, the daily challenge and the gauntlet; pick one to play."""
@@ -223,13 +224,20 @@ class Game:
                                 daily_seed(self.today()), difficulty)
             screens.gauntlet_board(self.ui, self.save.load_top_scores(f"{gauntlet.GAUNTLET_KEY}-{difficulty}"),
                                    difficulty)
-            raw = self.ui.prompt("mission #, d = daily, g = gauntlet, b = back")
+            day = self.today()
+            week = self.save.get_score(f"{gauntlet.WEEKLY_KEY}-{difficulty}", gauntlet.week_key(day))
+            self.ui.info(f"Weekly gauntlet {gauntlet.week_code(day)}: "
+                         + (f"your best {week['best']:,} (depth {week['depth']})." if week else "not played yet."))
+            raw = self.ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, b = back")
             if raw.lower() in ("b", "back", ""):
                 return
             if raw.lower() == "d":
                 self.play_daily()
                 return
             verb, _, arg = raw.lower().partition(" ")
+            if verb == "w" and not arg:
+                self.play_gauntlet(weekly=True)
+                return
             if verb == "g":
                 chosen = gauntlet.parse_seed(arg.strip()) if arg.strip() else None
                 if arg.strip() and chosen is None:
@@ -241,6 +249,7 @@ class Game:
                 self.ui.info("Type a mission number to see its briefing and play it.")
                 self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
                 self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
+                self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
                 continue
             m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
             if m is None:
@@ -351,7 +360,7 @@ class Game:
             self._stage_break()
 
         result = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, checkpoint, between,
-                             debrief=self.settings.get("debrief"))
+                             debrief=self.settings.get("debrief"), tips=self._new_kinds())
         self._settle(m, result, difficulty)
 
     def _stage_break(self) -> None:
@@ -425,7 +434,7 @@ class Game:
             self._stage_break()
 
         r = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, None, between,
-                        debrief=self.settings.get("debrief"))
+                        debrief=self.settings.get("debrief"), tips=self._new_kinds())
         if not r.success:
             screens.game_over(self.ui, m, r.reason)
         breakdown = score_run(r, m.par_ticks)
@@ -451,39 +460,63 @@ class Game:
         self.persist()
         self.ui.wait()
 
-    def play_gauntlet(self, chosen_seed: int | None = None) -> None:
-        """Play the gauntlet. A chosen seed is practice: its puzzles can be learned in advance,
-        so it pays nothing, sets no record, and neither uses nor benefits from gear."""
+    def play_gauntlet(self, chosen_seed: int | None = None, weekly: bool = False) -> None:
+        """Play the gauntlet.
+
+        A chosen seed is practice: its puzzles can be learned in advance, so it pays
+        nothing, sets no record, and neither uses nor benefits from gear. The weekly run
+        is the same seed for everyone all week; only the first run each week pays, and
+        later runs can still raise the week's best.
+        """
         practice = chosen_seed is not None
         difficulty = self.settings.get("difficulty")
-        seed = chosen_seed or self.rng.fork(f"gauntlet-{int(self.stats['gauntlet_runs'])}").seed
-        screens.gauntlet_intro(self.ui, seed, difficulty, practice)
+        day = self.today()
+        if weekly:
+            seed, key, board_seed = (gauntlet.weekly_seed(day), f"{gauntlet.WEEKLY_KEY}-{difficulty}",
+                                     gauntlet.week_key(day))
+            paid = self.save.get_score(key, board_seed) is None
+            screens.gauntlet_intro(self.ui, seed, difficulty, False, f"WEEKLY GAUNTLET {gauntlet.week_code(day)}",
+                                   "First run this week: it pays out." if paid else
+                                   "You've claimed this week's reward. Play on to raise your best.")
+        else:
+            seed = chosen_seed or self.rng.fork(f"gauntlet-{int(self.stats['gauntlet_runs'])}").seed
+            key, board_seed, paid = f"{gauntlet.GAUNTLET_KEY}-{difficulty}", seed, not practice
+            screens.gauntlet_intro(self.ui, seed, difficulty, practice)
         if not self.ui.confirm("Enter the gauntlet?", lambda: "y"):
             self.ui.info("Gauntlet postponed.")
             return
         self.player.last_seed = seed
         r = gauntlet.run_gauntlet(self.ui, seed, self.cfg, difficulty, None if practice else self.inventory,
-                                  debrief=self.settings.get("debrief"))
+                                  debrief=self.settings.get("debrief"), tips=self._new_kinds())
         xp = int(r.score * self.cfg["gauntlet"]["xp_rate"])
         new_best = leveled = False
         pl, prog = self.player, self.cfg["progression"]
+        if weekly:
+            # Record even a depth-0 run, so the week's reward counts as claimed.
+            _, new_best = self.save.record_score(key, board_seed, r.score, r.ticks, r.peak, day.isoformat(), r.depth)
+            new_best = new_best and r.depth > 0
+        elif not practice and r.depth:
+            top = self.save.load_top_scores(key, limit=1)
+            new_best = not top or r.score > top[0]["best"]
+            self.save.record_score(key, board_seed, r.score, r.ticks, r.peak, day.isoformat(), r.depth)
         if not practice:
-            if r.depth:
-                key = f"{gauntlet.GAUNTLET_KEY}-{difficulty}"
-                top = self.save.load_top_scores(key, limit=1)
-                new_best = not top or r.score > top[0]["best"]
-                self.save.record_score(key, seed, r.score, r.ticks, r.peak, self.today().isoformat(), r.depth)
-            leveled = pl.add_xp(xp, prog["xp_thresholds"])
-            pl.add_credits(r.credits)
+            if paid:
+                leveled = pl.add_xp(xp, prog["xp_thresholds"])
+                pl.add_credits(r.credits)
             pl.play_ticks += r.ticks
-            self.stats.record_gauntlet(r.depth, r.ticks, r.peak, r.wrong, r.solved, len(r.items_used), r.credits)
+            self.stats.record_gauntlet(r.depth, r.ticks, r.peak, r.wrong, r.solved, len(r.items_used),
+                                       r.credits if paid else 0)
         self.ui.alert()
-        screens.gauntlet_result(self.ui, r, seed, xp, practice, new_best)
+        screens.gauntlet_result(self.ui, r, seed, xp, practice, new_best, paid=paid, weekly=weekly)
         if leveled:
             self.ui.ok(f"RANK UP: {pl.level} {pl.title(prog['level_titles'])}")
         self._achievements()
         self.persist()
         self.ui.wait()
+
+    def _new_kinds(self) -> set[str]:
+        """Stage types the player has never cleared, so they get a first-time tip."""
+        return {kind for kind, key in STAGE_KEYS.items() if not self.stats[key]}
 
     def _adapt(self) -> None:
         """With adaptive difficulty on, step the setting after repeated failures or clean wins."""

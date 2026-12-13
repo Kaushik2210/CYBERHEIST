@@ -1,6 +1,7 @@
 name: release
 
-# Pushing a tag like v0.2.0 builds the package and publishes it to PyPI.
+# Pushing a tag like v0.4.0 builds the package, publishes it to PyPI, and creates the
+# GitHub release (notes from CHANGELOG.md) with the wheel, the source and cyberheist.pyz.
 # Running it by hand from the Actions tab publishes to TestPyPI instead, as a rehearsal.
 # Publishing uses PyPI trusted publishing, so no API token is stored in the repo.
 
@@ -8,6 +9,9 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -26,10 +30,18 @@ jobs:
         run: |
           version=$(python -c "import cyberheist; print(cyberheist.__version__)")
           test "v$version" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} but package is $version"; exit 1; }
+      - name: Build the one-file game and check it runs
+        run: |
+          python tools/build_pyz.py pyz/cyberheist.pyz
+          cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/pyz/cyberheist.pyz" --version
       - uses: actions/upload-artifact@v4
         with:
           name: dist
           path: dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyz
+          path: pyz/
 
   publish:
     needs: build
@@ -47,3 +59,33 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: ${{ github.ref_type == 'tag' && 'https://upload.pypi.org/legacy/' || 'https://test.pypi.org/legacy/' }}
+
+  github-release:
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: pyz
+          path: pyz/
+      - name: Create the release if it doesn't exist, then attach the files
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            python tools/release_notes.py "$TAG" > notes.md
+            gh release create "$TAG" --title "CYBERHEIST ${TAG#v}" --notes-file notes.md --verify-tag
+          fi
+          gh release upload "$TAG" dist/* pyz/cyberheist.pyz --clobber
