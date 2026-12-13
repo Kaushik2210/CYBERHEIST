@@ -82,7 +82,7 @@ class Player:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Player":
+    def from_dict(cls, data: dict[str, Any]) -> Player:
         """Build a Player from a dict, ignoring unknown keys."""
         known = {k: data[k] for k in cls.__dataclass_fields__ if k in data}
         return cls(**known)

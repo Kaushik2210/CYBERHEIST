@@ -9,7 +9,8 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
+from collections.abc import Iterator
 
 from cyberheist.core.player import Player
 
@@ -30,6 +31,7 @@ MIGRATIONS: dict[int, str] = {
               PRIMARY KEY (run_key, seed)
           );""",
     4: "ALTER TABLE scores ADD COLUMN depth INTEGER NOT NULL DEFAULT 0;",
+    5: "ALTER TABLE scores ADD COLUMN build TEXT NOT NULL DEFAULT '';",
 }
 LATEST_VERSION = max(MIGRATIONS) if MIGRATIONS else 1
 MISSION_STATUSES = ("locked", "available", "completed")
@@ -47,6 +49,7 @@ class LoadReport:
     corrupt_backup: Path | None = None
     reason: str = ""
     migrated_from: int | None = None
+    backup: Path | None = None
 
 
 class SaveManager:
@@ -66,6 +69,7 @@ class SaveManager:
         if existed:
             try:
                 self._connect()
+                report.backup = self._backup_before_upgrade()
                 report.migrated_from = self._migrate()
                 self.validate()
                 return report
@@ -90,6 +94,27 @@ class SaveManager:
                 self.conn.close()
             finally:
                 self.conn = None
+
+    def _backup_before_upgrade(self) -> Path | None:
+        """Copy an older save aside before migrating it, so an older game can still open it.
+
+        Never overwrites an earlier backup. Returns the copy's path, or None if no upgrade is due.
+        """
+        assert self.conn is not None
+        old = self.version()
+        if not 0 < old < LATEST_VERSION:
+            return None
+        target = self.path.with_name(f"{self.path.stem}.backup-v{old}{self.path.suffix}")
+        n = 1
+        while target.exists():
+            target = self.path.with_name(f"{self.path.stem}.backup-v{old}-{n}{self.path.suffix}")
+            n += 1
+        copy = sqlite3.connect(target)
+        try:
+            self.conn.backup(copy)
+        finally:
+            copy.close()
+        return target
 
     def _quarantine(self) -> Path:
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -270,7 +295,8 @@ class SaveManager:
                 )
             conn.execute("DELETE FROM inventory")
             for iid, row in inventory.items():
-                conn.execute("INSERT INTO inventory VALUES (?, ?, ?)", (iid, int(row["uses"]), int(bool(row["equipped"]))))
+                conn.execute("INSERT INTO inventory VALUES (?, ?, ?)",
+                             (iid, int(row["uses"]), int(bool(row["equipped"]))))
             conn.execute("DELETE FROM achievements")
             for aid, ts in achievements.items():
                 conn.execute("INSERT INTO achievements VALUES (?, ?)", (aid, ts))
@@ -283,7 +309,7 @@ class SaveManager:
 
     # -- scores ----------------------------------------------------------------
     def record_score(self, run_key: str, seed: int, score: int, ticks: float, peak: float,
-                     played_on: str, depth: int = 0) -> tuple[int, bool]:
+                     played_on: str, depth: int = 0, build: str = "") -> tuple[int, bool]:
         """Store a run's score, keeping the best per (run_key, seed). ``depth`` is for gauntlet runs.
 
         Returns (best score now on record, whether this run set a new best).
@@ -293,14 +319,14 @@ class SaveManager:
             row = conn.execute("SELECT best, plays FROM scores WHERE run_key = ? AND seed = ?",
                                (run_key, seed)).fetchone()
             if row is None:
-                conn.execute("INSERT INTO scores(run_key, seed, best, ticks, peak, played_on, depth) "
-                             "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                             (run_key, seed, score, ticks, peak, played_on, depth))
+                conn.execute("INSERT INTO scores(run_key, seed, best, ticks, peak, played_on, depth, build) "
+                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                             (run_key, seed, score, ticks, peak, played_on, depth, build))
                 return score, True
             if score > row["best"]:
-                conn.execute("UPDATE scores SET best = ?, ticks = ?, peak = ?, played_on = ?, depth = ?, "
+                conn.execute("UPDATE scores SET best = ?, ticks = ?, peak = ?, played_on = ?, depth = ?, build = ?, "
                              "plays = plays + 1 WHERE run_key = ? AND seed = ?",
-                             (score, ticks, peak, played_on, depth, run_key, seed))
+                             (score, ticks, peak, played_on, depth, build, run_key, seed))
                 return score, True
             conn.execute("UPDATE scores SET plays = plays + 1 WHERE run_key = ? AND seed = ?", (run_key, seed))
             return row["best"], False
@@ -324,6 +350,42 @@ class SaveManager:
         rows = self.conn.execute("SELECT * FROM scores WHERE run_key = ? ORDER BY best DESC, seed LIMIT ?",
                                  (run_key, limit))
         return [dict(r) for r in rows]
+
+    # -- export / import -------------------------------------------------------
+    EXPORT_TABLES = ("profile", "mission_progress", "inventory", "achievements", "settings", "statistics", "scores")
+
+    def export_data(self) -> dict[str, Any]:
+        """Everything in the save as plain data, for ``--export-save``."""
+        assert self.conn is not None
+        from cyberheist import __version__
+        tables = {t: [dict(r) for r in self.conn.execute(f"SELECT * FROM {t}")] for t in self.EXPORT_TABLES}
+        return {"format": "cyberheist-save", "schema": LATEST_VERSION, "game": __version__, "tables": tables}
+
+    def import_data(self, data: Any) -> None:
+        """Replace the save's contents with exported data. Raises SaveCorrupted and changes
+        nothing if the data is not a valid export."""
+        assert self.conn is not None
+        if not isinstance(data, dict) or data.get("format") != "cyberheist-save":
+            raise SaveCorrupted("not a CYBERHEIST save export")
+        if not isinstance(data.get("schema"), int) or data["schema"] > LATEST_VERSION:
+            raise SaveCorrupted("export is from a newer version of the game")
+        tables = data.get("tables")
+        if not isinstance(tables, dict):
+            raise SaveCorrupted("export has no tables")
+        try:
+            with self.transaction() as conn:
+                for table in self.EXPORT_TABLES:
+                    allowed = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+                    conn.execute(f"DELETE FROM {table}")
+                    for row in tables.get(table, []):
+                        if not isinstance(row, dict) or not row or not set(row) <= allowed:
+                            raise SaveCorrupted(f"bad row in {table}")
+                        cols = list(row)
+                        conn.execute(f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                                     [row[c] for c in cols])
+                self.validate()
+        except sqlite3.DatabaseError as exc:
+            raise SaveCorrupted(f"export could not be loaded: {exc}") from exc
 
     def wipe_progress(self) -> None:
         """Delete profile and progress (settings are kept)."""

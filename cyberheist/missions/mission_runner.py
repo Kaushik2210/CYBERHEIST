@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable
+from typing import Any
+from collections.abc import Callable, Iterable
 
 from cyberheist.challenges import encryption, escape, firewall, network, password
 from cyberheist.challenges.detection import DetectionMeter
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import MissionAborted, MissionFailed
-from cyberheist.interface import screens
+from cyberheist.interface import commands, screens
 from cyberheist.interface.ui import UI, visible_len
 from cyberheist.systems.debrief import ChainLog, StageLog, biggest_leak, summarize
 from cyberheist.systems.inventory import Inventory
@@ -62,6 +63,7 @@ class MissionContext:
         self.logs: list[StageLog] = []
         self.debrief = True
         self.tips: set[str] = set()
+        self.last_answer = ""
         self.extra_attempts = 0
         self.objective = ""
         self.help_text = ""
@@ -116,6 +118,10 @@ class MissionContext:
     def hud(self) -> None:
         """Print the one-line heads-up display, kept within 80 columns."""
         m = self.meter
+        if self.ui.plain:
+            self.ui.say(f"Detection {m.level:.0f} percent, {m.status}. Ticks {self.ticks:.0f} of {self.max_ticks}."
+                        + (f" Goal: {self.objective}." if self.objective else ""))
+            return
         bar = self.ui.bar(m.level, 100, 12, m.role)
         left = (f"DET {bar} {m.level:3.0f}% {self.ui.paint(f'{m.status:<8}', m.role)} | "
                 f"T {self.ticks:.0f}/{self.max_ticks} | ")
@@ -124,10 +130,16 @@ class MissionContext:
         self.ui.say(left + self.ui.paint(goal, "dim"))
 
     def ask(self, label: str, auto: Callable[[], str] | None = None) -> str:
-        """Prompt, handling the shared commands: '?', 'status', 'b'."""
+        """Prompt, handling the shared commands: '?', 'status', 'b', and '!!' to repeat the last answer."""
         while True:
             raw = self.ui.prompt(label, auto)
             cmd = raw.strip().lower()
+            if cmd == "!!":
+                if not self.last_answer:
+                    self.ui.warn("Nothing to repeat yet.")
+                    continue
+                self.ui.info(f"Repeating: {self.last_answer}")
+                return self.last_answer
             if cmd in ("?", "help"):
                 self.ui.info(self.help_text or "Type an answer, 'status' for the HUD.")
             elif cmd == "status":
@@ -139,7 +151,8 @@ class MissionContext:
             elif cmd.startswith("use "):
                 self.use_item(cmd[4:].strip())
             elif cmd:
-                return raw.strip()
+                self.last_answer = raw.strip()
+                return self.last_answer
 
     # -- items ---------------------------------------------------------------------
     def show_items(self) -> None:
@@ -376,7 +389,10 @@ def play_network(ctx: MissionContext, params: dict[str, Any]) -> None:
     ctx.log.scans_needed = m.solver_commands().count("scan")
     while True:
         ctx.hud()
-        cmd = ctx.ask("net", lambda: next(plan, "route 1")).lower()
+        raw = ctx.ask("net", lambda: next(plan, "route 1")).lower()
+        word, _, rest = raw.partition(" ")
+        verb = commands.match(word, ["route"] if rest else ["scan", "map", "routes"])
+        cmd = f"{verb} {rest}".strip() if verb else raw
         if cmd == "scan":
             found = m.scan()
             ctx.log.scans += 1
@@ -415,7 +431,7 @@ def play_network(ctx: MissionContext, params: dict[str, Any]) -> None:
             ctx.ui.ok(f"Routed via {network.route_label(r).replace('*', '')} ({r.rating} risk).")
             return
         else:
-            ctx.ui.warn("Commands: scan, map, routes, route N.")
+            ctx.ui.warn(commands.unknown(word, ["scan", "map", "routes", "route N"]))
 
 
 def _best_route(m: network.NetworkMap) -> network.Route:
@@ -455,6 +471,7 @@ def play_escape(ctx: MissionContext, params: dict[str, Any]) -> None:
         if seq.out_of_time:
             raise MissionFailed("Countdown expired before you got out.")
         rnd = seq.current
+        assert rnd is not None              # not escaped yet, so a round remains
         if rnd.memorize:
             ctx.ui.box("MEMORISE", [ctx.ui.paint(rnd.memorize, "accent")], role="warn")
             ctx.ui.wait("Press ENTER when you have it (the screen will clear)")
@@ -475,6 +492,7 @@ def play_escape(ctx: MissionContext, params: dict[str, Any]) -> None:
 
 
 SHELL_HOST = "train-01"
+SHELL_COMMANDS = ["help", "scan", "connect", "ls", "cat"]
 SHELL_FILES = {
     "welcome.txt": "Welcome, operator. Training flag: GHOST-ZERO. You passed orientation.",
     "notes.txt": "Reminder: every command costs a tick. Watch the clock.",
@@ -491,8 +509,8 @@ def play_shell(ctx: MissionContext, params: dict[str, Any]) -> None:
     plan = iter(["help", "scan", f"connect {SHELL_HOST}", "ls", "cat welcome.txt"])
     while True:
         cmd = ctx.ask("shell", lambda: next(plan, "cat welcome.txt"))
-        verb, _, arg = cmd.partition(" ")
-        verb, arg = verb.lower(), arg.strip()
+        typed, _, arg = cmd.partition(" ")
+        verb, arg = commands.match(typed, SHELL_COMMANDS) or typed.lower(), arg.strip()
         if verb == "help":
             ctx.ui.info(ctx.help_text)
             continue
@@ -522,7 +540,7 @@ def play_shell(ctx: MissionContext, params: dict[str, Any]) -> None:
                     ctx.ui.ok("Orientation complete.")
                     return
         else:
-            ctx.ui.warn("Unknown command. Type 'help'.")
+            ctx.ui.warn(commands.unknown(typed, SHELL_COMMANDS))
 
 
 STAGES: dict[str, Callable[[MissionContext, dict[str, Any]], None]] = {

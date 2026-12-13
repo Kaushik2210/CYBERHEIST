@@ -1,4 +1,6 @@
 """Challenge logic and solvability across seeds."""
+import os
+
 import pytest
 
 from cyberheist.challenges import encryption as enc
@@ -6,10 +8,13 @@ from cyberheist.challenges import firewall
 from cyberheist.challenges import escape as esc
 from cyberheist.challenges import network as net
 
+# 500 seeds in CI (CYBERHEIST_FULL_TESTS=1); 50 locally, which keeps everyday runs fast.
+SEEDS = 500 if os.environ.get("CYBERHEIST_FULL_TESTS") else 50
+
 
 # -- escape ----------------------------------------------------------------------
 def test_escape_correct_option_always_present():
-    for seed in range(500):
+    for seed in range(SEEDS):
         seq = esc.generate(GameRNG(seed), rounds=5)
         for r in seq.rounds:
             if r.kind == "choice":
@@ -19,7 +24,7 @@ def test_escape_correct_option_always_present():
 
 
 def test_escape_perfect_play_survives_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         rng = GameRNG(seed)
         seq = esc.generate(rng, rounds=rng.randint(1, 6), slack=rng.randint(0, 4))
         while seq.current and not seq.out_of_time:
@@ -28,7 +33,7 @@ def test_escape_perfect_play_survives_500_seeds():
 
 
 def test_tough_escape_rounds_are_fair_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         for hard in (False, True):
             seq = esc.generate(GameRNG(seed), rounds=5, tough=True, hard=hard)
             for r in seq.rounds:
@@ -63,7 +68,7 @@ def _clue_fits(clue, lane, lanes):
 
 
 def test_clue_rounds_point_to_exactly_one_lane():
-    for seed in range(500):
+    for seed in range(SEEDS):
         r = esc._clue_round(GameRNG(seed))
         fits = [x for x in r.options if _clue_fits(r.prompt, x, r.options)]
         assert fits == [r.answer], f"ambiguous clue at seed {seed}: {r.prompt} {r.options}"
@@ -91,6 +96,7 @@ def test_escape_accepts_number_or_text_and_penalises_misses():
 from cyberheist.challenges import password as pw
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import load_config
+
 
 
 # -- network ---------------------------------------------------------------------
@@ -121,7 +127,7 @@ def test_network_routes_are_valid_paths():
 
 
 def test_network_locks_guard_the_safest_route_but_never_all_routes():
-    for seed in range(500):
+    for seed in range(SEEDS):
         rng = GameRNG(seed)
         m = net.generate(rng, target=rng.choice(["DATABASE", "BACKUP"]), hidden_nodes=rng.randint(0, 2),
                          locks=rng.randint(1, 3))
@@ -149,7 +155,7 @@ def test_route_detection_costs():
 
 
 def test_network_solvable_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         rng = GameRNG(seed)
         m = net.generate(rng, target=rng.choice(["DATABASE", "BACKUP"]), hidden_nodes=rng.randint(0, 2))
         for cmd in m.solver_commands():
@@ -203,7 +209,7 @@ def _autoplay_pw(p):
 
 
 def test_password_solvable_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         assert _autoplay_pw(pw.generate(GameRNG(seed))), f"password unsolvable at seed {seed}"
 
 
@@ -214,7 +220,7 @@ def _secret_parts(p):
 
 
 def test_tough_password_normal_settings_solvable_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = pw.generate(GameRNG(seed), range_width=5, sum_clue=True, margin=2)
         word, digits = _secret_parts(p)
         assert p.digit_sum == sum(digits) and f"add up to {sum(digits)}" in "\n".join(p.clues())
@@ -224,7 +230,7 @@ def test_tough_password_normal_settings_solvable_500_seeds():
 
 
 def test_hidden_word_list_clues_are_true_and_fair_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = pw.generate(GameRNG(seed), digits=3, range_width=6, sum_clue=True, hide_words=True, margin=1)
         word, _ = _secret_parts(p)
         text = "\n".join(p.clues())
@@ -236,7 +242,7 @@ def test_hidden_word_list_clues_are_true_and_fair_500_seeds():
 
 
 def test_hidden_word_clues_define_exactly_the_candidate_pool():
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = pw.generate(GameRNG(seed), hide_words=True)
         survivors = [w for w in pw.WORDLIST if all(pw.matches_clue(w, c) for c in p.word_clues)]
         assert survivors == p.words, f"clues and solver pool disagree at seed {seed}"
@@ -283,14 +289,14 @@ def test_cipher_hints_and_tools():
 
 @pytest.mark.parametrize("kind", enc.KINDS)
 def test_cipher_solvable_500_seeds(kind):
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = enc.generate(GameRNG(seed), kind)
         assert p.check(p.solver_answer()), f"{kind} unsolvable at seed {seed}"
 
 
 @pytest.mark.parametrize("kind", enc.KINDS)
 def test_tough_cipher_solvable_500_seeds(kind):
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = enc.generate(GameRNG(seed), kind, tough=True)
         assert p.check(p.solver_answer()), f"tough {kind} unsolvable at seed {seed}"
 
@@ -357,14 +363,14 @@ def test_firewall_repeats_parse_and_tight_attempts():
 
 
 def test_firewall_tight_repeats_solvable_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = firewall.generate(GameRNG(seed), pool_size=6, length=4, attempts=0, repeats=True, margin=0)
         assert _autoplay(p), f"tight repeat firewall unsolvable at seed {seed}"
         assert len(p.history) == p.par
 
 
 def test_firewall_hard_repeats_length5_solvable():
-    for seed in range(15):
+    for seed in range(15 if SEEDS == 500 else 4):
         p = firewall.generate(GameRNG(seed), pool_size=6, length=5, attempts=0, repeats=True, margin=1)
         assert _autoplay(p) and len(p.history) <= p.attempts
 
@@ -396,12 +402,12 @@ def _autoplay(p: firewall.FirewallPuzzle) -> bool:
 
 
 def test_firewall_solvable_500_seeds():
-    for seed in range(500):
+    for seed in range(SEEDS):
         p = firewall.generate(GameRNG(seed), pool_size=6, length=4, attempts=6)
         assert _autoplay(p), f"unsolvable firewall at seed {seed}"
 
 
 def test_firewall_hard_params_solvable():
-    for seed in range(40):
+    for seed in range(40 if SEEDS == 500 else 8):
         p = firewall.generate(GameRNG(seed), pool_size=8, length=5, attempts=7)
         assert _autoplay(p), f"unsolvable hard firewall at seed {seed}"

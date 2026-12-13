@@ -18,6 +18,10 @@ TAGLINE = "THINK LIKE A HACKER. MOVE LIKE A GHOST. LEAVE NO TRACE."
 
 def logo(ui: UI) -> None:
     """Draw the CYBERHEIST logo (the frame falls back to ASCII automatically)."""
+    if ui.plain:
+        ui.say(f"CYBERHEIST: {SUBTITLE}")
+        ui.say(TAGLINE)
+        return
     ui.box("", [ui.paint(line, "primary") for line in LOGO] + ["", ui.paint(SUBTITLE.center(58), "accent")])
     ui.say(TAGLINE.center(UI.WIDTH), "dim")
 
@@ -116,11 +120,12 @@ def daily_board(ui: UI, rows: list[dict[str, Any]], today_seed: int, difficulty:
     ui.table(["DATE", "BEST", "TICKS", "PEAK", "PLAYS"], table)
 
 
-def daily_score(ui: UI, breakdown: Any, best: int, new_best: bool) -> None:
+def daily_score(ui: UI, breakdown: Any, best: int, new_best: bool, practice: bool = False) -> None:
     """Score card shown after a daily run."""
     lines = [f"  {label:<34} {value:+6d}" for label, value in breakdown.lines]
-    lines += [f"  {'SCORE':<34} {breakdown.total:6d}", "",
-              ui.paint("NEW PERSONAL BEST!", "ok") if new_best else f"Today's best stays at {best:,}."]
+    verdict = (ui.paint("PRACTICE: not recorded, no payout.", "warn") if practice else
+               ui.paint("NEW PERSONAL BEST!", "ok") if new_best else f"Today's best stays at {best:,}.")
+    lines += [f"  {'SCORE':<34} {breakdown.total:6d}", "", verdict]
     ui.box("DAILY SCORE", lines, role="ok" if breakdown.total else "danger")
 
 
@@ -175,7 +180,7 @@ def gauntlet_result(ui: UI, r: Any, seed: int, xp: int, practice: bool, new_best
                     paid: bool = True, weekly: bool = False) -> None:
     """Result card after a gauntlet run."""
     lines = [r.reason, "", f"Depth cleared   {r.depth}", f"Score           {r.score:,}",
-             f"Peak detection  {r.peak:.0f}%", f"Ticks           {r.ticks:.0f}"]
+             f"Peak detection  {r.peak:.0f}%", f"Ticks           {r.ticks:.0f}", f"Build           {r.build}"]
     if practice:
         lines += ["", ui.paint("PRACTICE run: nothing saved.", "warn")]
     elif not paid:
@@ -198,9 +203,9 @@ def gauntlet_board(ui: UI, rows: list[dict[str, Any]], difficulty: str) -> None:
         ui.info(f"No gauntlet runs on {difficulty.upper()} yet. How deep can you go?")
         return
     ui.say(f"GAUNTLET BESTS ({difficulty.upper()})", "accent")
-    ui.table(["#", "SCORE", "DEPTH", "PEAK", "DATE", "SEED"],
-             [(i, f"{r['best']:,}", r["depth"], f"{r['peak']:.0f}%", r["played_on"], r["seed"])
-              for i, r in enumerate(rows, 1)])
+    ui.table(["#", "SCORE", "DEPTH", "PEAK", "DATE", "SEED", "BUILD"],
+             [(i, f"{r['best']:,}", r["depth"], f"{r['peak']:.0f}%", r["played_on"], r["seed"],
+               (r.get("build") or "-")[:24]) for i, r in enumerate(rows, 1)])
 
 
 TIPS = {
@@ -223,5 +228,12 @@ def first_time_tip(ui: UI, kind: str) -> None:
     """How a challenge type works, shown before the player's first stage of that type."""
     lines = TIPS.get(kind)
     if lines:
-        ui.box(f"NEW: {kind.upper()}", lines + ["", "Type ? at any prompt for help. This tip shows until you clear one."],
+        ui.box(f"NEW: {kind.upper()}",
+               lines + ["", "Type ? at any prompt for help. This tip shows until you clear one."],
                role="warn")
+
+
+def share_card(ui: UI, text: str) -> None:
+    """The paste-ready card after a daily or weekly run."""
+    ui.box("SHARE YOUR RUN", text.splitlines() + ["", ui.paint("Spoiler-free: it shows how far you got, not how.",
+                                                                 "dim")], role="accent")

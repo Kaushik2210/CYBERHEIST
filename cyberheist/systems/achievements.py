@@ -28,6 +28,8 @@ ACHIEVEMENTS: tuple[Achievement, ...] = (
     Achievement("market_regular", "Black Market Regular", "Buy five items.", "items_bought", 5),
     Achievement("zero_day_legend", "Zero Day Legend", "Complete mission 10.", "mission10_clears", 1),
     Achievement("deep_diver", "Deep Diver", "Clear depth 10 in the gauntlet.", "gauntlet_best_depth", 10),
+    Achievement("daily_devotion", "Daily Devotion", "Clear the daily challenge 7 days in a row.",
+                "best_daily_streak", 7),
 )
 BY_ID = {a.aid: a for a in ACHIEVEMENTS}
 

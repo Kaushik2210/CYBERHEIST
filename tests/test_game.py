@@ -1,5 +1,4 @@
 """End-to-end game loop with a scripted input harness. Uses small test missions."""
-import pytest
 
 from cyberheist.core.game import Game
 from cyberheist.database.database import SaveManager
@@ -64,7 +63,7 @@ def test_every_main_menu_option(tmp_path):
         "4", "buy 1", "equip 1", "unequip 1", "buy 99", "?", "sell 1", "b",  # MARKET
         "5", "x", "s", "b",                     # PROFILE + manual save
         "6",                                    # ACHIEVEMENTS
-        "7", "1", "2", "7", "8", "9", "b",      # SETTINGS: difficulty, theme, adaptive, debrief, reset, back
+        "7", "1", "2", "7", "8", "10", "b",     # SETTINGS: difficulty, theme, adaptive, debrief, reset, back
         "1", "y", "Morpheus",                   # NEW GAME: confirm wipe, re-register, plays mission 1
         "8",                                    # EXIT
     ]

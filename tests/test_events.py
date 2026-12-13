@@ -8,7 +8,7 @@ from cyberheist.interface.theme import Theme
 from cyberheist.interface.ui import UI, ScriptedIO
 from cyberheist.missions.mission_runner import MissionContext, run_stages
 from cyberheist.systems.inventory import Inventory
-from cyberheist.systems.random_events import EVENT_ORDER, EventEngine
+from cyberheist.systems.random_events import EVENT_ORDER
 
 CFG = load_config()
 

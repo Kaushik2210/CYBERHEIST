@@ -1,7 +1,7 @@
 """Numbered menus that accept '1', '01', 'b' (back) and '?' (help)."""
 from __future__ import annotations
 
-from typing import Sequence
+from collections.abc import Sequence
 
 from cyberheist.interface.ui import UI
 
@@ -33,6 +33,10 @@ class Menu:
         for key, label in self.options:
             if text.lower() in (key.lower(), label.lower()):
                 return key
+        if len(text) >= 2:            # a unique start of a label, e.g. 'black' for BLACK MARKET
+            starts = [key for key, label in self.options if label.lower().startswith(text.lower())]
+            if len(starts) == 1:
+                return starts[0]
         return None
 
     def choose(self, ui: UI) -> str | None:

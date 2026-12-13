@@ -31,7 +31,7 @@ SHORT = {"INTERNET": "INET", "FIREWALL": "FW", "GATEWAY": "GW", "SERVER-A": "SRV
          "DATABASE": "DB", "BACKUP": "BKP", "RELAY-7": "RLY-7", "PROXY-X": "PRX-X"}
 
 
-def route_label(route: "Route") -> str:
+def route_label(route: Route) -> str:
     """Compact route text that fits an 80-column table; locked nodes end in '*'."""
     return ">".join(SHORT.get(n, n) + ("*" if n in route.locked else "") for n in route.nodes)
 

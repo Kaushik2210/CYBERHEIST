@@ -10,7 +10,7 @@ from typing import Any
 # Read through importlib.resources so the game also runs from a zip (cyberheist.pyz).
 CONFIG_FILE = resources.files("cyberheist.config") / "settings.json"
 
-VALID_THEMES = ("green", "amber", "cyan")
+VALID_THEMES = ("green", "amber", "cyan", "contrast", "colorblind")
 VALID_DIFFICULTIES = ("easy", "normal", "hard")
 
 
@@ -39,7 +39,8 @@ def load_config(path: Path | None = None) -> dict[str, Any]:
 class Settings:
     """Player-adjustable settings, backed by defaults from ``settings.json``."""
 
-    KEYS = ("difficulty", "theme", "animations", "animation_speed", "typewriter", "sound", "adaptive", "debrief")
+    KEYS = ("difficulty", "theme", "animations", "animation_speed", "typewriter", "sound", "adaptive", "debrief",
+            "screen_reader")
 
     def __init__(self, defaults: dict[str, Any], overrides: dict[str, Any] | None = None) -> None:
         """Build settings from defaults plus (validated) overrides."""
@@ -64,7 +65,7 @@ class Settings:
             return value in VALID_DIFFICULTIES
         if key == "theme":
             return value in VALID_THEMES
-        if key in ("animations", "typewriter", "sound", "adaptive", "debrief"):
+        if key in ("animations", "typewriter", "sound", "adaptive", "debrief", "screen_reader"):
             return isinstance(value, bool)
         if key == "animation_speed":
             return isinstance(value, (int, float)) and 0.25 <= float(value) <= 4.0

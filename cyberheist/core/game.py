@@ -5,14 +5,15 @@ import datetime as dt
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from cyberheist.core.player import Player, validate_alias
 from cyberheist.core.progression import compute_rewards
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import MissionAborted, ScriptExhausted, Settings, load_config
 from cyberheist.database.database import SaveManager
-from cyberheist.interface import animations, screens
+from cyberheist.interface import animations, commands, screens
 from cyberheist.interface.menus import Menu
 from cyberheist.interface.theme import Theme
 from cyberheist.interface.ui import UI, ConsoleIO, ScriptedIO
@@ -75,14 +76,18 @@ class Game:
     # -- state & persistence ---------------------------------------------------------
     def _build_ui(self) -> UI:
         s = self.settings
-        return UI(self.io, Theme(s.get("theme")), typewriter=s.get("typewriter"),
-                  speed=s.get("animation_speed"), animations=s.get("animations"), sound=s.get("sound"))
+        sr = s.get("screen_reader")
+        theme = Theme(s.get("theme"), color=False, unicode=False) if sr else Theme(s.get("theme"))
+        return UI(self.io, theme, typewriter=s.get("typewriter") and not sr, speed=s.get("animation_speed"),
+                  animations=s.get("animations") and not sr, sound=s.get("sound"), plain=sr)
 
     def load(self) -> None:
         """Open the save (quarantining a corrupt one) and restore all state."""
         report = self.save.open()
         self.settings = Settings(self.cfg["defaults"], self.save.load_settings())
         self.ui = self._build_ui()
+        if report.backup is not None:
+            self.ui.info(f"Your save was upgraded. A copy for older versions is in {report.backup.name}.")
         if report.corrupt_backup is not None:
             self.ui.error(f"Save file was damaged ({report.reason}).")
             self.ui.warn(f"It was moved to {report.corrupt_backup.name}. Starting a fresh profile.")
@@ -231,10 +236,21 @@ class Game:
             raw = self.ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, b = back")
             if raw.lower() in ("b", "back", ""):
                 return
-            if raw.lower() == "d":
-                self.play_daily()
-                return
             verb, _, arg = raw.lower().partition(" ")
+            if verb == "d":
+                if not arg:
+                    self.play_daily()
+                    return
+                try:
+                    day = dt.date.fromisoformat(arg.strip())
+                except ValueError:
+                    self.ui.warn("Dates look like 2026-12-01. Example: d 2026-12-01")
+                    continue
+                if day > self.today():
+                    self.ui.warn(f"{day.isoformat()} hasn't happened yet. Pick today or an earlier day.")
+                    continue
+                self.play_daily(day if day != self.today() else None)
+                return
             if verb == "w" and not arg:
                 self.play_gauntlet(weekly=True)
                 return
@@ -248,6 +264,7 @@ class Game:
             if raw == "?":
                 self.ui.info("Type a mission number to see its briefing and play it.")
                 self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
+                self.ui.info("d DATE: practise a past daily, e.g. 'd 2026-12-01'. No rewards.")
                 self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
                 self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
                 continue
@@ -276,8 +293,12 @@ class Game:
                 for _, name, _, _, _, _, desc in self.market.listing(self.inventory):
                     self.ui.say(f"  {name}: {desc}")
                 continue
+            typed, verb = verb, commands.match(verb, ["buy", "equip", "unequip"])
+            if verb is None:
+                self.ui.warn(commands.unknown(typed, ["buy", "equip", "unequip"]))
+                continue
             iid = self.market.resolve(arg)
-            if verb not in ("buy", "equip", "unequip") or iid is None:
+            if iid is None:
                 self.ui.warn(help_text)
                 continue
             if verb == "buy":
@@ -314,7 +335,8 @@ class Game:
 
     def settings_menu(self) -> None:
         """Change settings; each change is saved immediately."""
-        cycles = {"difficulty": ["easy", "normal", "hard"], "theme": ["green", "amber", "cyan"],
+        cycles = {"difficulty": ["easy", "normal", "hard"],
+                  "theme": ["green", "amber", "cyan", "contrast", "colorblind"],
                   "animation_speed": [0.5, 1.0, 2.0]}
         while True:
             s = self.settings
@@ -416,15 +438,59 @@ class Game:
         self.persist()
         self.ui.wait()
 
-    def play_daily(self) -> None:
-        """Play today's daily challenge and keep the best score per day and difficulty."""
-        day = self.today()
+    def playtest_file(self, path: Path) -> None:
+        """Play one mission file on its own (``--play-mission``): no rewards, no progress."""
+        from cyberheist.missions.loader import MissionFileError, load_file
+        try:
+            self.load()
+            if self.player is None:
+                self.register()
+            try:
+                m = load_file(Path(path))
+            except MissionFileError as exc:
+                self.ui.error(f"{Path(path).name} can't be played:")
+                for problem in exc.problems:
+                    self.ui.warn(f"  {problem}")
+                return
+            difficulty = self.settings.get("difficulty")
+            screens.briefing(self.ui, m, difficulty)
+            self.ui.info("PLAYTEST: nothing is saved, and there are no rewards.")
+            r = run_mission(self.ui, self.rng.fork(f"playtest-{m.mid}"), self.cfg, m, difficulty, None, None,
+                            None, debrief=self.settings.get("debrief"), tips=self._new_kinds())
+            verdict = (f"Playtest complete in {r.ticks:.0f} ticks (par {m.par_ticks}), "
+                       f"peak detection {r.peak:.0f}%, {r.wrong} wrong guess(es).") if r.success else r.reason
+            self.ui.box("PLAYTEST", [verdict], role="ok" if r.success else "danger")
+            self.ui.wait()
+        finally:
+            self.save.close()
+
+    def offer_share(self, text: str) -> None:
+        """Show the share card; 'c' copies it to the clipboard."""
+        from cyberheist.systems import share
+        screens.share_card(self.ui, text)
+        if self.ui.prompt("c = copy share card, ENTER = continue", lambda: "").lower() == "c":
+            if share.copy(text):
+                self.ui.ok("Copied to the clipboard.")
+            else:
+                self.ui.warn("Couldn't reach the clipboard. Select the card and copy it yourself.")
+
+    def play_daily(self, past: dt.date | None = None) -> None:
+        """Play today's daily challenge and keep the best score per day and difficulty.
+
+        A past day is practice: same puzzles as that day, but nothing is recorded or paid.
+        """
+        from cyberheist.systems import share
+        practice = past is not None
+        day = past or self.today()
         seed = run_seed(day)
         m = build_daily(day)
         difficulty = self.settings.get("difficulty")
         screens.briefing(self.ui, m, difficulty)
-        self.ui.info(f"Seed {seed} (puzzle version {DAILY_VERSION}). Everyone on {difficulty.upper()} "
-                     "gets this exact run today.")
+        if practice:
+            self.ui.info(f"PRACTICE: the daily from {day.isoformat()}. No rewards, no record, no streak.")
+        else:
+            self.ui.info(f"Seed {seed} (puzzle version {DAILY_VERSION}). Everyone on {difficulty.upper()} "
+                         "gets this exact run today.")
         if not self.ui.confirm("Begin the daily run?", lambda: "y"):
             self.ui.info("Daily run postponed.")
             return
@@ -438,6 +504,11 @@ class Game:
         if not r.success:
             screens.game_over(self.ui, m, r.reason)
         breakdown = score_run(r, m.par_ticks)
+        if practice:
+            screens.daily_score(self.ui, breakdown, breakdown.total, False, practice=True)
+            self.persist()
+            self.ui.wait()
+            return
         best, new_best = self.save.record_score(f"{DAILY_KEY}-{difficulty}", daily_seed(day), breakdown.total,
                                                 r.ticks, r.peak, day.isoformat())
         screens.daily_score(self.ui, breakdown, best, new_best)
@@ -452,13 +523,19 @@ class Game:
                 self.ui.ok(f"RANK UP: {pl.level} {pl.title(self.cfg['progression']['level_titles'])}")
         self.stats.bump("daily_runs")
         self.stats.values["daily_best"] = max(self.stats["daily_best"], breakdown.total)
+        if r.success:
+            self.stats.record_daily_clear(day)
+            n = self.stats.daily_streak_on(day)
+            self.ui.ok(f"Daily streak: {n} day{'s' if n != 1 else ''}.")
         self.stats.record_mission(0, r.success, r.ticks, m.par_ticks, r.peak, r.wrong, r.solved,
                                   len(r.items_used), credits if r.success else 0)
         self.ui.alert()
         self._adapt()
         self._achievements()
         self.persist()
-        self.ui.wait()
+        cleared = sum(1 for st in r.stages if st.cleared)
+        self.offer_share(share.card(f"daily {day.isoformat()}", difficulty, breakdown.total, cleared, r.peak,
+                                    total=len(m.stages), unicode=self.ui.theme.unicode))
 
     def play_gauntlet(self, chosen_seed: int | None = None, weekly: bool = False) -> None:
         """Play the gauntlet.
@@ -493,12 +570,14 @@ class Game:
         pl, prog = self.player, self.cfg["progression"]
         if weekly:
             # Record even a depth-0 run, so the week's reward counts as claimed.
-            _, new_best = self.save.record_score(key, board_seed, r.score, r.ticks, r.peak, day.isoformat(), r.depth)
+            _, new_best = self.save.record_score(key, board_seed, r.score, r.ticks, r.peak, day.isoformat(), r.depth,
+                                                 gauntlet.build_code(r.perks))
             new_best = new_best and r.depth > 0
         elif not practice and r.depth:
             top = self.save.load_top_scores(key, limit=1)
             new_best = not top or r.score > top[0]["best"]
-            self.save.record_score(key, board_seed, r.score, r.ticks, r.peak, day.isoformat(), r.depth)
+            self.save.record_score(key, board_seed, r.score, r.ticks, r.peak, day.isoformat(), r.depth,
+                                   gauntlet.build_code(r.perks))
         if not practice:
             if paid:
                 leveled = pl.add_xp(xp, prog["xp_thresholds"])
@@ -512,7 +591,12 @@ class Game:
             self.ui.ok(f"RANK UP: {pl.level} {pl.title(prog['level_titles'])}")
         self._achievements()
         self.persist()
-        self.ui.wait()
+        if weekly:
+            from cyberheist.systems import share
+            self.offer_share(share.card(f"weekly {gauntlet.week_code(day)}", difficulty, r.score, r.depth, r.peak,
+                                        unicode=self.ui.theme.unicode))
+        else:
+            self.ui.wait()
 
     def _new_kinds(self) -> set[str]:
         """Stage types the player has never cleared, so they get a first-time tip."""

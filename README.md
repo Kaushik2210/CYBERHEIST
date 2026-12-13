@@ -61,6 +61,14 @@ Captured from real game runs with `python tools/screenshots.py`.
   three perks (eight in total) or cash out. Getting caught keeps your score but halves
   the payout. Your top five runs per difficulty are saved. Every permanent perk has a
   cap, and a test checks that runs end on every difficulty, whichever perk you favour.
+- **Perk builds and Overdrive.** Each gauntlet run's perks appear on its result card and
+  on the board, like `DMP3 KEY1`. About one break in four offers **Overdrive**: double
+  points for three depths, but detection rises 50% faster meanwhile.
+- **Share cards.** After a daily or weekly run, a spoiler-free card shows how far you got,
+  not how. Press `c` to copy it with your system's clipboard tool. Nothing goes online.
+- **Past dailies and streaks.** `d 2026-12-01` replays that day's daily as practice.
+  Clearing the daily on consecutive days builds a streak. Seven days in a row unlocks
+  Daily Devotion.
 - **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
   week pays out. Later runs can still raise your best.
@@ -168,13 +176,28 @@ python -m cyberheist
 | `--seed N` | Reproducible run. The seed of each mission is shown on the profile screen; include it in bug reports. |
 | `--reset-save` | Moves the current save to `save.reset-<timestamp>.db` and starts fresh. Nothing is deleted. |
 | `--save-path PATH` | Use a different save file. Default: `~/.cyberheist/save.db`. |
+| `--export-save FILE` | Write your whole profile to a JSON file, to move it to another computer. |
+| `--import-save FILE` | Load an exported profile. It's checked first; your current save is kept as `save.before-import-<timestamp>.db`. |
+| `--new-mission [DIR]` | Answer three questions to write a starter mission file (default folder `~/.cyberheist/missions`), checked and playtested. |
+| `--play-mission FILE` | Play one mission file on its own, with no rewards or progress. |
+| `--check-missions [DIR]` | Check every mission file and playtest each with the autopilot. |
+
+When a game update changes the save format, the old file is copied to
+`save.backup-v<N>.db` first, so an older version of the game can still open it.
 
 Set `NO_COLOR=1` to turn colour off. A terminal of at least 80×24 is recommended; the
 game warns if it is smaller.
 
+**Accessibility (SETTINGS):** a high-contrast theme, a colour-blind-safe theme (blue and
+orange, never red and green), and a screen-reader mode. Screen-reader mode writes plain
+text with no frames, bars or ASCII art, and reads the status line out in words, like
+"Detection 38 percent, ELEVATED. Ticks 12 of 120."
+
 ## Controls
 
-Everywhere: type a menu number (`1` or `01`), `b` to go back, `?` for help.
+Everywhere: type a menu number (`1` or `01`) or the start of its name (`black` for
+BLACK MARKET), `b` to go back, `?` for help. Commands take unique prefixes too (`sc` for
+`scan`), and a typo gets a "did you mean…?" suggestion.
 
 In a mission, at any prompt:
 
@@ -185,6 +208,7 @@ In a mission, at any prompt:
 | `use toolkit` / `use decoder` / `use override` | Use a consumable on the current puzzle (a charge is only spent if it has an effect) |
 | `use intel` | Spend intel banked from a random event |
 | `?` | Help for the current stage |
+| `!!` | Repeat your last answer |
 
 Between stages: ENTER continues, `P` opens the pause menu (resume or abort).
 
@@ -248,6 +272,10 @@ Check them before playing:
 cyberheist --check-missions
 ```
 
+The quickest start is `cyberheist --new-mission`. It asks for a title, the challenges
+and how hard it should be, writes a commented file with the next free id and a sensible
+tick budget, and playtests it. Try your mission with `cyberheist --play-mission FILE`.
+
 The checker lists every problem in every file. It then plays each mission with the
 autopilot on all three difficulties and flags any the autopilot can't clear on Easy.
 Bad files are skipped, never crash the game. The full format, with every stage param
@@ -260,9 +288,11 @@ example is in [docs/examples/example-mission.toml](docs/examples/example-mission
 python -m pytest -q
 ```
 
-The suite includes 500-seed solvability checks for every challenge type, save
-corruption and migration tests, and scripted end-to-end runs through every main-menu
-option (using small test missions, since the campaign is not installed).
+The suite includes solvability checks for every challenge type, save corruption,
+migration, backup and import tests, and scripted end-to-end runs through every main-menu
+option. Locally the seed checks use 50 seeds to stay quick; set
+`CYBERHEIST_FULL_TESTS=1` for the full 500, as CI does. CI also runs ruff, mypy and a
+coverage check (at least 90%).
 
 ## Known limitations
 

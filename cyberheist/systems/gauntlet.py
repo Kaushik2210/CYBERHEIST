@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import MissionFailed
@@ -88,25 +89,46 @@ class Perk:
     name: str
     desc: str
     limit: int | None = None
+    code: str = ""
 
 
 PERKS: dict[str, Perk] = {
-    "cold_trail": Perk("Cold Trail", "Detection -{cold_trail} right now."),
-    "intel": Perk("Intel Cache", "+{intel_reveals} reveals ('use intel' on a lock or cipher)."),
-    "decoy": Perk("Decoy Beacon", "Absorbs the next security patrol alarm."),
-    "dampener": Perk("Signal Dampener", "All detection gains x{dampener_mult}.", 3),
-    "overclock": Perk("Overclock", "All tick costs x{overclock_mult}.", 3),
-    "slow_clock": Perk("Slow Clock", "+{slow_clock_ticks} grace ticks every stage.", 3),
-    "deep_freeze": Perk("Deep Freeze", "Cool off {deep_freeze} more after every stage.", 3),
-    "spare_key": Perk("Spare Key", "+1 attempt on firewalls, ciphers, passwords.", 2),
+    "cold_trail": Perk("Cold Trail", "Detection -{cold_trail} right now.", code="CLD"),
+    "intel": Perk("Intel Cache", "+{intel_reveals} reveals ('use intel' on a lock or cipher).", code="INT"),
+    "decoy": Perk("Decoy Beacon", "Absorbs the next security patrol alarm.", code="DCY"),
+    "dampener": Perk("Signal Dampener", "All detection gains x{dampener_mult}.", 3, "DMP"),
+    "overclock": Perk("Overclock", "All tick costs x{overclock_mult}.", 3, "OVC"),
+    "slow_clock": Perk("Slow Clock", "+{slow_clock_ticks} grace ticks every stage.", 3, "SLW"),
+    "deep_freeze": Perk("Deep Freeze", "Cool off {deep_freeze} more after every stage.", 3, "FRZ"),
+    "spare_key": Perk("Spare Key", "+1 attempt on firewalls, ciphers, passwords.", 2, "KEY"),
 }
+# Offered now and then instead of a third perk; it trades safety for points.
+OVERDRIVE = Perk("Overdrive", "RISKY: double points for {overdrive_depths} depths, "
+                 "detection x{overdrive_threat} meanwhile.", code="OVD")
+ALL_PERKS = {**PERKS, "overdrive": OVERDRIVE}
+
+
+def build_text(perks: dict[str, int]) -> str:
+    """A run's perks in full, for the result card."""
+    parts = [ALL_PERKS[p].name + (f" x{n}" if n > 1 else "") for p, n in perks.items() if p in ALL_PERKS]
+    return ", ".join(parts) or "no perks"
+
+
+def build_code(perks: dict[str, int]) -> str:
+    """A run's perks in a few characters, for the score board."""
+    return " ".join(f"{ALL_PERKS[p].code}{n}" for p, n in perks.items() if p in ALL_PERKS) or "-"
+
+
+def risk_offer(seed: int, depth: int, active: bool) -> bool:
+    """Whether the break after ``depth`` offers Overdrive (about one break in four, never while active)."""
+    return depth >= 2 and not active and GameRNG(seed).fork(f"risk-{depth}").chance(0.25)
 
 
 def offers(seed: int, depth: int, owned: dict[str, int]) -> list[str]:
     """Three different perk ids to choose from after clearing ``depth``, skipping maxed ones."""
     order = list(PERKS)
     GameRNG(seed).fork(f"perks-{depth}").shuffle(order)
-    return [pid for pid in order if PERKS[pid].limit is None or owned.get(pid, 0) < PERKS[pid].limit][:3]
+    return [pid for pid in order if (cap := PERKS[pid].limit) is None or owned.get(pid, 0) < cap][:3]
 
 
 # -- the run ----------------------------------------------------------------------------
@@ -128,6 +150,11 @@ class GauntletResult:
     items_used: list[str]
     stages: list[StageLog] = field(default_factory=list)
 
+    @property
+    def build(self) -> str:
+        """The perks taken, in full."""
+        return build_text(self.perks)
+
 
 def new_context(ui: UI, seed: int, cfg: dict[str, Any], difficulty: str,
                 inventory: Inventory | None = None) -> MissionContext:
@@ -144,6 +171,7 @@ class Run:
         self.cfg = ctx.cfg["gauntlet"]
         self.perks: dict[str, int] = {}
         self.base_mult, self.base_tick = ctx.meter.mult, ctx.tick_mult
+        self.overdrive = 0          # depths of Overdrive left
 
     def take(self, pid: str) -> None:
         """Take a perk. Instant perks act now; the rest apply when the next stage starts."""
@@ -154,6 +182,8 @@ class Run:
             self.ctx.free_reveals += self.cfg["intel_reveals"]
         elif pid == "decoy":
             self.ctx.meter.mask_charges += 1
+        elif pid == "overdrive":
+            self.overdrive = self.cfg["overdrive_depths"]
 
     def threat(self, depth: int) -> float:
         """How much faster detection rises at ``depth``, before perks."""
@@ -169,6 +199,8 @@ class Run:
         stacks = {pid: self.perks.get(pid, 0) for pid in PERKS}
         ctx.rng = GameRNG(self.seed).fork(f"depth-{depth}")
         ctx.meter.mult = self.base_mult * self.threat(depth) * cfg["dampener_mult"] ** stacks["dampener"]
+        if self.overdrive:
+            ctx.meter.mult *= cfg["overdrive_threat"]
         ctx.tick_mult = self.base_tick * cfg["overclock_mult"] ** stacks["overclock"]
         ctx.extra_attempts = stacks["spare_key"]
         grace = cfg["base_grace"] + ctx.diff["grace_bonus"] - cfg["grace_drop_per_depth"] * (depth - 1)
@@ -181,9 +213,14 @@ class Run:
         self.ctx.meter.reduce(self.cfg["deep_freeze"] * self.perks.get("deep_freeze", 0))
 
     def points(self, depth: int, wrong: int) -> int:
-        """Points for clearing ``depth``."""
-        return (self.cfg["score_base"] + self.cfg["score_step"] * (depth - 1)
+        """Points for clearing ``depth`` (doubled while Overdrive is on)."""
+        base = (self.cfg["score_base"] + self.cfg["score_step"] * (depth - 1)
                 + (self.cfg["clean_bonus"] if wrong == 0 else 0))
+        return base * (2 if self.overdrive else 1)
+
+    def cleared(self) -> None:
+        """A stage was cleared: Overdrive counts down."""
+        self.overdrive = max(0, self.overdrive - 1)
 
 
     def payout(self, score: int, caught: bool) -> int:
@@ -195,13 +232,16 @@ class Run:
 def _choose(ui: UI, run: Run, depth: int, score: int) -> str | None:
     """The break after a stage: returns a perk id, or None to cash out."""
     choices = offers(run.seed, depth, run.perks)
+    if risk_offer(run.seed, depth, active=bool(run.overdrive)):
+        choices = choices[:2] + ["overdrive"]
     bank, kept = run.payout(score, caught=False), run.payout(score, caught=True)
     lines = [f"Score {score:,}  |  Detection {run.ctx.meter.level:.0f}%  |  "
              f"Next: depth {depth + 1}, threat x{run.threat(depth + 1):.2f}", ""]
     for i, pid in enumerate(choices, 1):
-        perk, have = PERKS[pid], run.perks.get(pid, 0)
+        perk, have = ALL_PERKS[pid], run.perks.get(pid, 0)
         owned = f" [{have}/{perk.limit}]" if perk.limit else ""
-        lines.append(f"{i}. {perk.name}: {perk.desc.format(**run.cfg)}{owned}")
+        text = f"{i}. {perk.name}: {perk.desc.format(**run.cfg)}{owned}"
+        lines.append(ui.paint(text, "warn") if pid == "overdrive" else text)
     lines += ["", f"X. Cash out: leave now with {bank:,} cr (caught now would pay {kept:,})."]
     ui.box(f"DEPTH {depth} CLEARED", lines, role="ok")
     while True:
@@ -234,15 +274,17 @@ def run_gauntlet(ui: UI, seed: int, cfg: dict[str, Any], difficulty: str = "norm
             break
         depth += 1
         score += run.points(depth, ctx.logs[-1].wrong)
+        run.cleared()
         run.cool()
         pid = _choose(ui, run, depth, score)
         if pid is None:
             cashed_out = True
             break
         run.take(pid)
-        ui.ok(f"{PERKS[pid].name} active.")
+        ui.ok(f"{ALL_PERKS[pid].name} active.")
     if debrief and len(ctx.logs) > 1:
         screens.run_summary(ui, ctx.logs, biggest_leak(ctx.logs), cfg["detection"])
-    return GauntletResult(depth, score, run.payout(score, not cashed_out), cashed_out, reason, ctx.ticks, ctx.meter.peak,
+    return GauntletResult(depth, score, run.payout(score, not cashed_out), cashed_out, reason, ctx.ticks,
+                          ctx.meter.peak,
                           ctx.wrong_guesses, ctx.bonus_credits, run.perks, dict(ctx.solved),
                           list(ctx.items_used), list(ctx.logs))

@@ -10,6 +10,13 @@ _PALETTES: dict[str, dict[str, str]] = {
     "green": {"primary": "\033[92m", "dim": "\033[32m", "accent": "\033[97m"},
     "amber": {"primary": "\033[93m", "dim": "\033[33m", "accent": "\033[97m"},
     "cyan":  {"primary": "\033[96m", "dim": "\033[36m", "accent": "\033[97m"},
+    # Bold, bright colours only; no dim grey text.
+    "contrast": {"primary": "\033[1;97m", "dim": "\033[97m", "accent": "\033[1;93m", "ok": "\033[1;96m",
+                 "warn": "\033[1;93m", "danger": "\033[1;91m", "critical": "\033[1;95m", "info": "\033[1;97m",
+                 "muted": "\033[37m"},
+    # Blue and orange instead of green and red, so status never relies on red/green.
+    "colorblind": {"primary": "\033[94m", "dim": "\033[34m", "accent": "\033[97m", "ok": "\033[94m",
+                   "warn": "\033[93m", "danger": "\033[38;5;208m", "critical": "\033[95m", "info": "\033[96m"},
 }
 _STATUS = {
     "ok": "\033[92m", "warn": "\033[93m", "danger": "\033[91m",
@@ -48,7 +55,8 @@ class Theme:
         if color is None:
             color = "NO_COLOR" not in os.environ
         self.color = color
-        self.glyphs = UNICODE_GLYPHS if (supports_unicode() if unicode is None else unicode) else ASCII_GLYPHS
+        self.unicode = supports_unicode() if unicode is None else unicode
+        self.glyphs = UNICODE_GLYPHS if self.unicode else ASCII_GLYPHS
 
     def set_name(self, name: str) -> None:
         """Switch palette."""

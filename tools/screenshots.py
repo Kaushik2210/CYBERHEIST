@@ -8,7 +8,7 @@ import re
 import sys
 from html import escape
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -79,9 +79,9 @@ def to_svg(lines: list[str], title: str, cols: int = 80) -> str:
     height = top + len(lines) * lh + pad
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:.0f}" height="{height:.0f}" '
            f'viewBox="0 0 {width:.0f} {height:.0f}">',
-           f'<rect width="100%" height="100%" rx="10" fill="#0b0f14"/>',
-           f'<rect width="100%" height="30" rx="10" fill="#161b22"/>',
-           f'<rect y="20" width="100%" height="10" fill="#161b22"/>',
+           '<rect width="100%" height="100%" rx="10" fill="#0b0f14"/>',
+           '<rect width="100%" height="30" rx="10" fill="#161b22"/>',
+           '<rect y="20" width="100%" height="10" fill="#161b22"/>',
            '<circle cx="18" cy="15" r="6" fill="#ff5f56"/><circle cx="38" cy="15" r="6" fill="#ffbd2e"/>'
            '<circle cx="58" cy="15" r="6" fill="#27c93f"/>',
            f'<text x="{width / 2:.0f}" y="19" fill="#8b949e" font-family="Segoe UI, Helvetica, Arial, sans-serif" '

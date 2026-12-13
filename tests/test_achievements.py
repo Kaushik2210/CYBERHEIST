@@ -18,7 +18,7 @@ def test_spec_achievements_exist():
     assert [a.name for a in ACHIEVEMENTS] == [
         "First Breach", "Ghost Mode", "Cipher Master", "Speed Demon",
         "Digital Phantom", "Black Market Regular", "Zero Day Legend",
-        "Deep Diver"]   # the spec's seven, then additions
+        "Deep Diver", "Daily Devotion"]   # the spec's seven, then additions
 
 
 def test_record_mission_counters():

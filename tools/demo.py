@@ -11,7 +11,7 @@ from __future__ import annotations
 import sys
 from html import escape
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))

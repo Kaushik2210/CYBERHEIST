@@ -8,7 +8,8 @@
     "typewriter": true,
     "sound": false,
     "adaptive": false,
-    "debrief": true
+    "debrief": true,
+    "screen_reader": false
   },
   "difficulty": {
     "easy":   {"attempt_bonus": 3,  "code_length_delta": -1, "grace_bonus": 15, "detection_mult": 0.75, "reward_mult": 0.8,
@@ -102,7 +103,9 @@
     "overclock_mult": 0.9,
     "slow_clock_ticks": 5,
     "deep_freeze": 4,
-    "intel_reveals": 2
+    "intel_reveals": 2,
+    "overdrive_depths": 3,
+    "overdrive_threat": 1.5
   },
   "ui": {
     "min_width": 80,

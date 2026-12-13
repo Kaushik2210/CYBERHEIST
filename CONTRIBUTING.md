@@ -79,7 +79,18 @@ python -m pytest -q
 - **Menu or flow changes** belong in `tests/test_game.py`, which drives the real game
   loop with scripted input.
 
-CI runs the suite on Windows, Linux and macOS with Python 3.11, 3.12 and 3.13.
+CI runs the suite on Windows, Linux and macOS with Python 3.11, 3.12 and 3.13, with
+`CYBERHEIST_FULL_TESTS=1` (500 seeds per solvability check; 50 locally). A separate job
+runs the same checks you can run yourself:
+
+```bash
+ruff check cyberheist tests tools
+mypy
+coverage run -m pytest -q && coverage report
+```
+
+Coverage must stay at 90% or more. Dependabot opens weekly pull requests for the pinned
+GitHub Actions and the dev tools.
 
 - **Changing puzzle generation?** If `test_daily_puzzles_unchanged_for_this_version`
   fails, your change alters the daily runs. Bump `DAILY_VERSION` in `cyberheist/systems/daily.py`
@@ -139,4 +150,6 @@ PyPI already trusts this repository's `release.yml` (environment `pypi`). To reh
 on TestPyPI, add the same publisher there first, with environment `testpypi`.
 
 The README demo (`docs/demo.svg`) is a recorded session: regenerate it with
-`python tools/demo.py` when screens change.
+`python tools/demo.py` when screens change. The repo's social preview
+(`docs/social-preview.png`) comes from `python tools/social_preview.py` and is uploaded
+under Settings → General → Social preview.

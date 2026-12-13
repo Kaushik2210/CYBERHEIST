@@ -1,5 +1,6 @@
 """Gauntlet: an endless, escalating run with perks and a cash-out choice."""
 import datetime as dt
+import os
 
 from cyberheist.core.game import Game
 from cyberheist.core.state import load_config
@@ -9,6 +10,7 @@ from cyberheist.interface.ui import UI, ScriptedIO, visible_len
 from cyberheist.systems import gauntlet
 
 CFG = load_config()
+FULL = bool(os.environ.get("CYBERHEIST_FULL_TESTS"))
 
 
 # -- stages -----------------------------------------------------------------------------
@@ -131,7 +133,8 @@ def test_every_run_ends_whatever_perk_a_perfect_player_stacks():
         def pick(io, name=perk.name):
             box = "\n".join(io.output[-12:])
             return next((n for n in "123" if f"{n}. {name}:" in box), "1")
-        for difficulty in ("easy", "normal", "hard"):
+        # Easy is where a run could last longest; CI also checks Normal and Hard.
+        for difficulty in ("easy", "normal", "hard") if FULL else ("easy",):
             r, _ = play(pick, difficulty=difficulty, seed=4)
             assert 3 <= r.depth < 80, (favourite, difficulty, r.depth)
 
@@ -286,3 +289,49 @@ def test_the_weekly_run_uses_the_same_stages_for_everyone(tmp_path):
     stages_a = [line for line in io_a.output if line.startswith("DEPTH ")]
     stages_b = [line for line in io_b.output if line.startswith("DEPTH ")]
     assert stages_a == stages_b and len(stages_a) >= 2
+
+
+# -- builds and the risky Overdrive perk --------------------------------------------------
+def test_a_build_is_written_short_for_the_board_and_in_full_for_the_card():
+    perks = {"dampener": 3, "spare_key": 1}
+    assert gauntlet.build_text(perks) == "Signal Dampener x3, Spare Key"
+    assert gauntlet.build_code(perks) == "DMP3 KEY1"
+    assert gauntlet.build_text({}) == "no perks" and gauntlet.build_code({}) == "-"
+
+
+def test_the_board_and_result_card_show_the_build(tmp_path):
+    g, io = run_game(tmp_path, ["Neo_01", "3", "g", "3", "b", "8"], pick=lambda io: "x" if io.breaks == 3 else "1")
+    out = io.text()
+    row = board(tmp_path)[0]
+    assert row["build"] and row["build"] != "-" and "BUILD" in out and row["build"] in out
+    assert "Build           " in out
+
+
+def test_overdrive_is_offered_sometimes_and_never_twice_at_once():
+    offered = [d for d in range(2, 60) if gauntlet.risk_offer(9, d, active=False)]
+    assert 5 <= len(offered) <= 30
+    assert not any(gauntlet.risk_offer(9, d, active=True) for d in range(2, 60))
+    assert not gauntlet.risk_offer(9, 1, active=False)
+
+
+def test_overdrive_doubles_points_and_raises_the_threat_for_three_depths():
+    ctx = gauntlet.new_context(UI(ScriptedIO(), Theme(color=False)), 1, CFG, "normal")
+    run = gauntlet.Run(ctx, 1)
+    run.enter(5)
+    calm = ctx.meter.mult
+    run.take("overdrive")
+    for depth in (5, 6, 7):
+        run.enter(depth)
+        assert ctx.meter.mult > calm * 1.4 and run.points(depth, 1) == 2 * (100 + 20 * (depth - 1))
+        run.cleared()
+    run.enter(8)
+    assert run.points(8, 1) == 100 + 20 * 7 and not run.overdrive
+
+
+def test_a_run_that_always_takes_overdrive_still_ends():
+    def pick(io):
+        box = "\n".join(io.output[-12:])
+        return "3" if "Overdrive" in box else "1"
+    for difficulty in ("easy", "normal"):
+        r, io = play(pick, difficulty=difficulty, seed=9)
+        assert 2 <= r.depth < 80 and "Overdrive" in io.text()

@@ -4,6 +4,36 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Save safety:** before a game update changes the save format, the old save is copied
+  to `save.backup-v<N>.db`.
+- **`--export-save` and `--import-save`:** move a profile between computers as one JSON
+  file. Imports are checked first and the current save is kept.
+- **`--new-mission`:** three questions write a commented starter mission with the next free
+  id and a tick budget, then check and playtest it. **`--play-mission FILE`** plays one
+  file on its own.
+- **Share cards** after daily and weekly runs, copied with `c` through the system's
+  clipboard tool.
+- **Past dailies** as practice (`d 2026-12-01`), **daily streaks**, and the **Daily
+  Devotion** achievement for a 7-day streak.
+- **Perk builds** on the gauntlet result card and board, and the risky **Overdrive** perk.
+- **Accessibility:** high-contrast and colour-blind-safe themes, and a screen-reader mode.
+- **Smarter input:** `!!` repeats your last answer, commands and menus take unique
+  prefixes, and typos get a "did you mean…?" suggestion.
+
+### Changed
+- Save files move to schema v5 (perk builds on the score board). Existing saves are
+  backed up, then upgraded.
+- Local test runs use 50 seeds per solvability check; CI uses 500.
+- CI adds a quality job (ruff, mypy, coverage of at least 90%), pins every GitHub Action
+  to a commit, and Dependabot keeps them current.
+
+### Fixed
+- The share card setting no longer crashes on themes: `Theme` now records whether it uses
+  Unicode.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

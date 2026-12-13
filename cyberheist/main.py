@@ -6,6 +6,9 @@ Usage: python main.py [--seed N] [--reset-save] [--save-path PATH] [--version]
 from __future__ import annotations
 
 import argparse
+import json
+import shutil
+import time
 import signal
 import sys
 from pathlib import Path
@@ -13,7 +16,7 @@ from types import FrameType
 
 from cyberheist import __version__
 from cyberheist.core.game import Game
-from cyberheist.database.database import SaveManager
+from cyberheist.database.database import SaveCorrupted, SaveManager
 from cyberheist.interface.theme import enable_ansi
 from cyberheist.interface.ui import ConsoleIO
 
@@ -31,7 +34,60 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--check-missions", nargs="?", const="", metavar="DIR", type=str,
                     help="check mission files (default: the bundled and ~/.cyberheist/missions folders), "
                          "playtest them with the autopilot, and exit")
+    ap.add_argument("--new-mission", nargs="?", const="", metavar="DIR", type=str,
+                    help="answer a few questions to write a starter mission file "
+                         "(default folder: ~/.cyberheist/missions), then check it")
+    ap.add_argument("--play-mission", type=Path, metavar="FILE",
+                    help="play one mission file on its own, with no rewards or progress")
+    ap.add_argument("--export-save", type=Path, metavar="FILE",
+                    help="write your whole profile to a JSON file (to move it to another computer) and exit")
+    ap.add_argument("--import-save", type=Path, metavar="FILE",
+                    help="replace your save with an exported profile (the old save is kept) and exit")
     return ap.parse_args(argv)
+
+
+def export_save(save_path: Path, target: Path) -> int:
+    """Write the save to ``target`` as JSON."""
+    sm = SaveManager(save_path)
+    sm.open()
+    try:
+        data = sm.export_data()
+    finally:
+        sm.close()
+    target.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    alias = (data["tables"]["profile"] or [{}])[0].get("alias", "no profile")
+    print(f"Exported {alias} to {target}.")
+    return 0
+
+
+def import_save(save_path: Path, source: Path) -> int:
+    """Load an export into a new file first, and only swap it in if it is valid."""
+    try:
+        data = json.loads(source.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        print(f"Import failed: can't read {source} ({exc.__class__.__name__}). Your save is unchanged.")
+        return 1
+    staging = save_path.with_name(f"{save_path.stem}.importing{save_path.suffix}")
+    staging.unlink(missing_ok=True)
+    sm = SaveManager(staging)
+    sm.open()
+    try:
+        sm.import_data(data)
+        alias = sm.load_profile().alias if sm.load_profile() else "an empty profile"
+    except SaveCorrupted as exc:
+        sm.close()
+        staging.unlink(missing_ok=True)
+        print(f"Import failed: {exc}. Your save is unchanged.")
+        return 1
+    sm.close()
+    kept = None
+    if save_path.exists():
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        kept = save_path.with_name(f"{save_path.stem}.before-import-{stamp}{save_path.suffix}")
+        shutil.move(str(save_path), str(kept))
+    shutil.move(str(staging), str(save_path))
+    print(f"Imported {alias}." + (f" Your previous save is kept as {kept}." if kept else ""))
+    return 0
 
 
 def _on_sigint(signum: int, frame: FrameType | None) -> None:
@@ -52,6 +108,27 @@ def main(argv: list[str] | None = None) -> int:
         lines, ok = check_report(dirs)
         print("\n".join(lines))
         return 0 if ok else 1
+    if args.new_mission is not None:
+        from cyberheist.missions.loader import BUNDLED_DIR, USER_DIR
+        from cyberheist.missions.scaffold import wizard
+        folder = Path(args.new_mission) if args.new_mission else USER_DIR
+        try:
+            wizard(input, folder, [BUNDLED_DIR, USER_DIR] if folder != USER_DIR else [BUNDLED_DIR], say=print)
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled. No file was written.")
+            return 1
+        return 0
+    if args.play_mission:
+        signal.signal(signal.SIGINT, _on_sigint)
+        try:
+            Game(ConsoleIO(), args.save_path, seed=args.seed).playtest_file(args.play_mission)
+        except (EOFError, KeyboardInterrupt):
+            print("\nPlaytest stopped.")
+        return 0
+    if args.export_save:
+        return export_save(args.save_path, args.export_save)
+    if args.import_save:
+        return import_save(args.save_path, args.import_save)
     if args.reset_save:
         sm = SaveManager(args.save_path)
         backup = sm.reset_file()

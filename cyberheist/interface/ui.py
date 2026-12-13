@@ -5,7 +5,7 @@ import re
 import sys
 import time
 from collections import deque
-from typing import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 from cyberheist.core.state import ScriptExhausted
 from cyberheist.interface.theme import Theme
@@ -108,9 +108,10 @@ class UI:
     WIDTH = 78
 
     def __init__(self, io: ConsoleIO | ScriptedIO, theme: Theme, typewriter: bool = True,
-                 speed: float = 1.0, animations: bool = True, sound: bool = False) -> None:
-        """Create the UI facade."""
+                 speed: float = 1.0, animations: bool = True, sound: bool = False, plain: bool = False) -> None:
+        """Create the UI facade. ``plain`` is screen-reader mode: no frames, bars or art."""
         self.io = io
+        self.plain = plain
         self.theme = theme
         self.typewriter_on = typewriter
         self.speed = speed
@@ -193,7 +194,14 @@ class UI:
 
     # -- widgets -------------------------------------------------------------
     def box(self, title: str, lines: Sequence[str], role: str = "primary", width: int | None = None) -> None:
-        """Draw a titled box around ``lines``."""
+        """Draw a titled box around ``lines`` (in plain mode: a heading, then the lines)."""
+        if self.plain:
+            if title:
+                self.say(f"{title}:", role)
+            for line in lines:
+                if line:
+                    self.io.write(line)
+            return
         g = self.theme.glyphs
         width = width or self.WIDTH
         inner = width - 4
@@ -203,12 +211,17 @@ class UI:
         for line in lines:
             for chunk in wrap(line, inner):
                 pad = inner - visible_len(chunk)
-                self.io.write(self.paint(g["v"], role) + " " + chunk + " " * max(0, pad) + " " + self.paint(g["v"], role))
+                edge = self.paint(g["v"], role)
+                self.io.write(edge + " " + chunk + " " * max(0, pad) + " " + edge)
         self.say(g["bl"] + g["h"] * (width - 2) + g["br"], role)
 
     def table(self, headers: Sequence[str], rows: Sequence[Sequence[object]]) -> None:
-        """Draw a simple aligned table."""
+        """Draw a simple aligned table (in plain mode: one labelled row per line)."""
         cells = [[str(c) for c in r] for r in rows]
+        if self.plain:
+            for r in cells:
+                self.io.write(", ".join(f"{h}: {c}" for h, c in zip(headers, r)))
+            return
         widths = [len(h) for h in headers]
         for r in cells:
             for i, c in enumerate(r):
@@ -220,14 +233,19 @@ class UI:
             self.io.write("  ".join(c + " " * (widths[i] - visible_len(c)) for i, c in enumerate(r)))
 
     def bar(self, value: float, maximum: float, width: int = 30, role: str = "primary") -> str:
-        """Return a coloured progress bar string."""
+        """Return a coloured progress bar string (in plain mode: the percentage in words)."""
+        if self.plain:
+            return f"{0 if maximum <= 0 else round(100 * value / maximum)} percent"
         g = self.theme.glyphs
         frac = 0.0 if maximum <= 0 else max(0.0, min(1.0, value / maximum))
         filled = int(round(frac * width))
         return self.paint(g["full"] * filled, role) + self.paint(g["empty"] * (width - filled), "muted")
 
     def rule(self, role: str = "dim") -> None:
-        """Horizontal rule."""
+        """Horizontal rule (a blank line in plain mode)."""
+        if self.plain:
+            self.io.write("")
+            return
         self.say(self.theme.glyphs["h"] * self.WIDTH, role)
 
 

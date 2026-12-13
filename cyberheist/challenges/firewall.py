@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 from itertools import permutations, product
-from typing import Iterator
+from collections.abc import Iterator
 
 from cyberheist.core.rng import GameRNG
 

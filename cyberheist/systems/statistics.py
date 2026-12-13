@@ -1,7 +1,8 @@
 """Lifetime statistics counters, saved as key/value rows."""
 from __future__ import annotations
 
-from typing import Mapping
+import datetime as dt
+from collections.abc import Mapping
 
 KEYS = (
     "missions_attempted", "missions_won", "missions_failed", "streak", "best_streak",
@@ -10,6 +11,7 @@ KEYS = (
     "credits_earned", "highest_detection", "mission10_clears",
     "fail_streak", "clean_streak", "daily_runs", "daily_best",
     "gauntlet_runs", "gauntlet_best_depth",
+    "daily_streak", "best_daily_streak", "last_daily_day",
 )
 CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",
@@ -65,6 +67,20 @@ class Statistics:
             v["fail_streak"] += 1
             v["clean_streak"] = 0
 
+    def record_daily_clear(self, day: dt.date) -> None:
+        """Count a cleared daily toward the streak of consecutive days."""
+        v, today = self.values, day.toordinal()
+        if v["last_daily_day"] == today:
+            return
+        v["daily_streak"] = v["daily_streak"] + 1 if v["last_daily_day"] == today - 1 else 1
+        v["last_daily_day"] = today
+        v["best_daily_streak"] = max(v["best_daily_streak"], v["daily_streak"])
+
+    def daily_streak_on(self, day: dt.date) -> int:
+        """The streak as of ``day``: still alive if the last clear was today or yesterday."""
+        v = self.values
+        return int(v["daily_streak"]) if day.toordinal() - v["last_daily_day"] in (0, 1) else 0
+
     def record_gauntlet(self, depth: int, ticks: float, peak_detection: float, wrong_guesses: int,
                         solved: Mapping[str, int], items_used: int, credits_earned: int) -> None:
         """Fold in one gauntlet run.
@@ -104,6 +120,7 @@ class Statistics:
             ("Total mission ticks", f"{v['ticks_total']:.0f}"),
             ("Credits earned", f"{int(v['credits_earned']):,}"),
             ("Daily runs / best daily score", f"{int(v['daily_runs'])} / {int(v['daily_best'])}"),
+            ("Daily streak / best", f"{int(v['daily_streak'])} / {int(v['best_daily_streak'])}"),
             ("Gauntlet runs / deepest", f"{int(v['gauntlet_runs'])} / {int(v['gauntlet_best_depth'])}"),
         ]
 

@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import random
 import zlib
-from typing import MutableSequence, Sequence, TypeVar
+from typing import TypeVar
+from collections.abc import MutableSequence, Sequence
 
 T = TypeVar("T")
 
@@ -22,13 +23,13 @@ class GameRNG:
         self.seed: int = int(seed)
         self._rand = random.Random(self.seed)
 
-    def fork(self, label: str) -> "GameRNG":
+    def fork(self, label: str) -> GameRNG:
         """Return a child RNG derived deterministically from this seed and ``label``.
 
         Forking keeps sub-systems independent: generating an extra event roll does
         not change which puzzle a later stage receives.
         """
-        child_seed = zlib.crc32(f"{self.seed}:{label}".encode("utf-8")) & 0x7FFFFFFF
+        child_seed = zlib.crc32(f"{self.seed}:{label}".encode()) & 0x7FFFFFFF
         return GameRNG(child_seed or 1)
 
     def randint(self, a: int, b: int) -> int:

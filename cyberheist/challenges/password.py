@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 from itertools import product
-from typing import Callable
+from collections.abc import Callable
 
 from cyberheist.core.rng import GameRNG
 
@@ -32,21 +32,36 @@ def feedback(secret: str, guess: str) -> str:
 
 def word_clue_pool(word: str, rng: GameRNG) -> list[tuple[str, Callable[[str], bool]]]:
     """True statements about ``word`` that can narrow the hidden word list."""
+    def has(c: str) -> Callable[[str], bool]:
+        return lambda w: c in w
+
+    def lacks(c: str) -> Callable[[str], bool]:
+        return lambda w: c not in w
+
+    def ends(c: str) -> Callable[[str], bool]:
+        return lambda w: w[-1] == c
+
+    def starts_with_vowel(v: bool) -> Callable[[str], bool]:
+        return lambda w: (w[0] in VOWELS) == v
+
+    def has_repeat(r: bool) -> Callable[[str], bool]:
+        return lambda w: (len(set(w)) < len(w)) == r
+
+    def vowel_count(n: int) -> Callable[[str], bool]:
+        return lambda w: sum(ch in VOWELS for ch in w) == n
+
     pool: list[tuple[str, Callable[[str], bool]]] = []
     for c in sorted(set(word)):
-        pool.append((f"Contains the letter {c}.", lambda w, c=c: c in w))
+        pool.append((f"Contains the letter {c}.", has(c)))
     for c in rng.sample([x for x in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" if x not in word], 6):
-        pool.append((f"Does not contain {c}.", lambda w, c=c: c not in w))
-    pool.append((f"Ends with {word[-1]}.", lambda w, c=word[-1]: w[-1] == c))
+        pool.append((f"Does not contain {c}.", lacks(c)))
+    pool.append((f"Ends with {word[-1]}.", ends(word[-1])))
     starts_vowel = word[0] in VOWELS
-    pool.append((f"Starts with a {'vowel' if starts_vowel else 'consonant'}.",
-                 lambda w, v=starts_vowel: (w[0] in VOWELS) == v))
+    pool.append((f"Starts with a {'vowel' if starts_vowel else 'consonant'}.", starts_with_vowel(starts_vowel)))
     repeats = len(set(word)) < len(word)
-    pool.append(("Has a repeated letter." if repeats else "No letter appears twice.",
-                 lambda w, r=repeats: (len(set(w)) < len(w)) == r))
+    pool.append(("Has a repeated letter." if repeats else "No letter appears twice.", has_repeat(repeats)))
     vowels = sum(ch in VOWELS for ch in word)
-    pool.append((f"Has exactly {vowels} vowel{'s' if vowels != 1 else ''}.",
-                 lambda w, n=vowels: sum(ch in VOWELS for ch in w) == n))
+    pool.append((f"Has exactly {vowels} vowel{'s' if vowels != 1 else ''}.", vowel_count(vowels)))
     rng.shuffle(pool)
     return pool
 
@@ -192,7 +207,8 @@ def generate(rng: GameRNG, word_count: int = 8, digits: int = 2, symbol_count: i
     range_width = max(1, min(9, range_width))
     if hide_words:
         word = rng.choice(WORDLIST)
-        pool, word_clues = list(WORDLIST), []
+        pool = list(WORDLIST)
+        word_clues: list[str] = []
         for text, test in word_clue_pool(word, rng):
             narrowed = [w for w in pool if test(w)]
             if len(narrowed) < 2:

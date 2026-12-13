@@ -203,7 +203,7 @@ def load_dirs(*dirs: Path | Traversable) -> LoadResult:
 
     Bad files are reported and skipped rather than stopping the game.
     """
-    result, owner = LoadResult(), {}
+    result, owner = LoadResult(), {}  # type: LoadResult, dict[int, str]
     for d in dirs:
         if not d.is_dir():
             continue
