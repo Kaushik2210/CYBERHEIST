@@ -4,7 +4,7 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-13
 
 ### Added
 - **Save safety:** before a game update changes the save format, the old save is copied
@@ -29,10 +29,6 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 - Local test runs use 50 seeds per solvability check; CI uses 500.
 - CI adds a quality job (ruff, mypy, coverage of at least 90%), pins every GitHub Action
   to a commit, and Dependabot keeps them current.
-
-### Fixed
-- The share card setting no longer crashes on themes: `Theme` now records whether it uses
-  Unicode.
 
 ## [0.4.0] - 2026-12-13
 
@@ -141,6 +137,7 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
+[0.5.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.2.0
