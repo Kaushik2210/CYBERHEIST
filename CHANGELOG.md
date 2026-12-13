@@ -4,7 +4,7 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-13
 
 ### Added
 - **Training Grid:** a bundled tutorial mission (id 1), so new players can press CONTINUE
@@ -111,6 +111,7 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
+[0.4.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.3.0
 [0.2.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.1.0
