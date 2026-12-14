@@ -118,6 +118,14 @@ def summarize(log: StageLog, det: dict[str, Any]) -> tuple[list[str], list[str]]
         facts.append(f"{log.rounds - len(log.misses)}/{log.rounds} rounds first time")
         for kind in dict.fromkeys(log.misses):
             tips.append(ESCAPE_TIPS.get(kind, "Missed a round: each miss costs ticks and detection."))
+    elif log.kind == "audit":
+        bits = [_plural(log.wrong, "clean line") + " flagged" if log.wrong else "found first time"]
+        if log.hints:
+            bits.append(_plural(log.hints, "hint"))
+        facts.append(", ".join(bits))
+        if log.wrong:
+            tips.append("Check each line against every rule in turn before you answer. "
+                        "A Quantum Decoder marks three clean lines.")
     elif log.kind == "shell" and log.commands:
         facts.append(f"{_plural(log.commands, 'command')} (minimum 3: scan, connect, cat)")
     return facts, tips

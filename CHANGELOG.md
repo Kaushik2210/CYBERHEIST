@@ -4,6 +4,23 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Log audit**, a new challenge type: a short, made-up system log and the rules it must
+  follow. Exactly one line breaks a rule; type its number. Logs grow from 8 lines and 2
+  rules to 16 lines and 4. `hint` names the kind of rule broken, the Quantum Decoder
+  marks three clean lines, and the Emergency Override adds an attempt. Every log is
+  built to have exactly one answer, checked on 500 seeds per size.
+- Audits work in mission files (`type = "audit"`), `--new-mission`, first-time tips, the
+  debrief and statistics.
+
+### Changed
+- **The gauntlet** now includes a log audit in every block (six stages per block).
+  `GAUNTLET_VERSION` is 2, so gauntlet and weekly boards start fresh. Normal and Hard
+  threat rates rose slightly (0.15 and 0.07 per depth) to keep run lengths where they were.
+- The README demo now shows a log audit.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

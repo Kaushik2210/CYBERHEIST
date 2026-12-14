@@ -11,11 +11,11 @@ KEYS = (
     "credits_earned", "highest_detection", "mission10_clears",
     "fail_streak", "clean_streak", "daily_runs", "daily_best",
     "gauntlet_runs", "gauntlet_best_depth",
-    "daily_streak", "best_daily_streak", "last_daily_day",
+    "daily_streak", "best_daily_streak", "last_daily_day", "audits_cleared",
 )
 CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",
-              "network": "networks_mapped", "escape": "escapes"}
+              "network": "networks_mapped", "escape": "escapes", "audit": "audits_cleared"}
 
 
 class Statistics:
@@ -113,6 +113,7 @@ class Statistics:
             ("Passwords recovered", str(int(v["passwords_cracked"]))),
             ("Networks mapped", str(int(v["networks_mapped"]))),
             ("Escapes", str(int(v["escapes"]))),
+            ("Logs audited", str(int(v["audits_cleared"]))),
             ("Wrong guesses", str(int(v["wrong_guesses"]))),
             ("Ghost runs / speed runs", f"{int(v['ghost_runs'])} / {int(v['speed_runs'])}"),
             ("Items bought / used", f"{int(v['items_bought'])} / {int(v['items_used'])}"),

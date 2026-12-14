@@ -219,6 +219,7 @@ Between stages: ENTER continues, `P` opens the pause menu (resume or abort).
 | Firewall | rule numbers in order, e.g. `1 4 2 6` (on Hard a rule may repeat: `1 1 4 2`) |
 | Cipher lab | the plaintext; `hint`, `shift N` (Caesar, layered), `apply KEY` (Vigenère), `unhex` (layered) |
 | Password | a full guess matching the pattern; marks are `+` right place, `~` elsewhere, `.` absent |
+| Log audit | the number of the one log line that breaks a listed rule; `hint` names the kind of rule |
 | Escape | an option number or lane name, a code, or a lane sequence from memory (names or initials: `B R G`) |
 
 Black market: `buy N`, `equip N`, `unequip N`, `b`. Up to 2 passives equipped.
@@ -239,6 +240,7 @@ Black market: `buy N`, `equip N`, `unequip N`, `b`. Up to 2 passives equipped.
 | §5E detection monitor | `cyberheist/challenges/detection.py` | Done |
 | §5F data extraction | `cyberheist/challenges/extraction.py` | **Not written** |
 | §5G escape sequence | `cyberheist/challenges/escape.py` | Done |
+| Extra: log audit (find the line that breaks a rule) | `cyberheist/challenges/audit.py` | Done |
 | §6 10-mission campaign | `cyberheist/missions/campaign/*.toml` | **Not written** (file format, loader, checker, runner, rewards and unlock order are ready) |
 | §7 black market, inventory, equip limit | `cyberheist/systems/black_market.py`, `cyberheist/systems/inventory.py` | Done |
 | §8 random events (fair) | `cyberheist/systems/random_events.py` | Done |

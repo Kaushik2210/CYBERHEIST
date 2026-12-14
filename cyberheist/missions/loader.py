@@ -40,6 +40,7 @@ PARAMS: dict[str, dict[str, tuple[Any, ...]]] = {
     "network": {"target": (str,), "hidden": (INT, 0, len(network.HIDDEN)),
                 "locks": (INT, 0, 2), "tough": (BOOL,)},
     "escape": {"rounds": (INT, 1, 8), "slack": (INT, 0, 20), "tough": (BOOL,)},
+    "audit": {"lines": (INT, 6, 18), "rules": (INT, 1, 4), "attempts": (INT, 1, 10)},
 }
 COMMON_PARAMS = {"patrol": ((int, float), 0, 5)}
 OPTIONAL_KINDS = ("max_ticks", "max_detection", "hidden_node", "no_wrong")

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from collections.abc import Callable, Iterable
 
-from cyberheist.challenges import encryption, escape, firewall, network, password
+from cyberheist.challenges import audit, encryption, escape, firewall, network, password
 from cyberheist.challenges.detection import DetectionMeter
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import MissionAborted, MissionFailed
@@ -211,7 +211,10 @@ class MissionContext:
                 return f"Decoder: character {got[0] + 1} is '{got[1]}'." if got else None
             if kind == "cipher":
                 return f"Decoder: {p.reveal_detail()}"
-        if iid == "emergency_override" and kind in ("firewall", "password", "cipher"):
+            if kind == "audit":
+                clean = p.reveal_clean()
+                return f"Decoder: line(s) {', '.join(map(str, clean))} are clean." if clean else None
+        if iid == "emergency_override" and kind in ("firewall", "password", "cipher", "audit"):
             p.add_attempt()
             return f"Override: +1 attempt ({p.remaining} left)."
         if iid == "data_scanner" and kind == "network":
@@ -319,6 +322,54 @@ def play_cipher(ctx: MissionContext, params: dict[str, Any]) -> None:
             ctx.ui.ok("Plaintext confirmed.")
         else:
             ctx.ui.warn("That doesn't decode cleanly.")
+            ctx.wrong()
+
+
+AUDIT_SIZES = {"easy": (8, 2), "normal": (12, 3), "hard": (16, 4)}
+
+
+def play_audit(ctx: MissionContext, params: dict[str, Any]) -> None:
+    """Interactive log-audit stage: find the one log line that breaks a listed rule.
+
+    Bigger logs and more rules on harder settings. 'hint' names the kind of rule broken.
+    """
+    lines, rules = AUDIT_SIZES[ctx.difficulty]
+    p = audit.generate(ctx.rng.fork("audit"), lines=params.get("lines", lines), rules=params.get("rules", rules),
+                       attempts=params.get("attempts", 3) + max(0, ctx.diff["attempt_bonus"]))
+    p.attempts += ctx.extra_attempts
+    ctx.puzzle, ctx.stage_kind = p, "audit"
+    ctx.objective = "Find the log line that breaks a rule"
+    ctx.help_text = ("Type the number of the one line that breaks a rule. 'hint' names the kind of rule "
+                     "(costs ticks). 'use decoder' marks clean lines.")
+    ctx.ui.box("SYSTEM LOG", ["Rules:"] + p.rule_lines() + [""] + p.text()
+               + ["", ctx.ui.paint(f"Exactly one line breaks a rule. {p.attempts} attempts.", "dim")])
+    while not p.solved:
+        if p.remaining <= 0:
+            raise MissionFailed("Audit failed: too many clean lines flagged.")
+        ctx.hud()
+        raw = ctx.ask(f"line # ({p.remaining} left)", p.solver_answer).strip().lower()
+        if raw == "hint":
+            hint = p.next_hint()
+            ctx.ui.info(f"Rule hint: {hint}" if hint else "No hints left.")
+            if hint:
+                ctx.log.hints += 1
+                if ctx.free_hints > 0:
+                    ctx.free_hints -= 1
+                    ctx.ui.ok("Free hint from the exposed vulnerability.")
+                else:
+                    ctx.spend("hint")
+            continue
+        if not raw.isdigit():
+            ctx.ui.warn(f"Type a line number from 1 to {len(p.entries)}, or 'hint'.")
+            continue
+        result = p.guess(int(raw))
+        if result is None:
+            ctx.ui.warn(f"Pick a line from 1 to {len(p.entries)}.")
+        elif result:
+            ctx.spend()
+            ctx.ui.ok(f"Line confirmed: {audit.RULES[p.broken].short}.")
+        else:
+            ctx.ui.warn(f"Line {raw} is clean.")
             ctx.wrong()
 
 
@@ -545,7 +596,7 @@ def play_shell(ctx: MissionContext, params: dict[str, Any]) -> None:
 
 STAGES: dict[str, Callable[[MissionContext, dict[str, Any]], None]] = {
     "shell": play_shell, "firewall": play_firewall, "cipher": play_cipher,
-    "password": play_password, "network": play_network, "escape": play_escape,
+    "password": play_password, "network": play_network, "escape": play_escape, "audit": play_audit,
 }
 
 

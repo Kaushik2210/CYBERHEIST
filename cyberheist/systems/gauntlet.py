@@ -16,14 +16,14 @@ from cyberheist.systems.inventory import Inventory
 
 # Bump this when stages, perks or balance change enough that old scores aren't comparable.
 # Each version keeps its own score boards.
-GAUNTLET_VERSION = 1
+GAUNTLET_VERSION = 2       # 2: log audits joined every block
 GAUNTLET_KEY = f"gauntlet-v{GAUNTLET_VERSION}"
 WEEKLY_KEY = f"weekly-v{GAUNTLET_VERSION}"
 MAX_SEED = 0x7FFFFFFF
 
-BLOCK = ("network", "firewall", "cipher", "password", "escape")
+BLOCK = ("network", "firewall", "cipher", "password", "audit", "escape")
 LABELS = {"network": "Grid sector", "firewall": "Barrier", "cipher": "Signal",
-          "password": "Vault login", "escape": "Lockdown"}
+          "password": "Vault login", "audit": "Audit trail", "escape": "Lockdown"}
 # Cipher kinds by tier: quick ones first, then the ones that need real analysis.
 CIPHER_TIERS = (("caesar", "hex", "binary"), ("pattern", "substitution", "vigenere"),
                 ("vigenere", "layered", "substitution", "pattern"))
@@ -57,7 +57,7 @@ def weekly_seed(day: dt.date) -> int:
 def stage_for(seed: int, depth: int) -> dict[str, Any]:
     """The stage at ``depth`` (1-based). Depends only on the seed and depth.
 
-    Each block of five depths holds every stage type once, in a shuffled order. Puzzles
+    Each block of depths holds every stage type once, in a shuffled order. Puzzles
     get bigger each block up to a ceiling; after that only the threat keeps rising.
     """
     tier, slot = divmod(depth - 1, len(BLOCK))
@@ -73,6 +73,8 @@ def stage_for(seed: int, depth: int) -> dict[str, Any]:
         params = {"kind": GameRNG(seed).fork(f"cipher-{depth}").choice(options)}
     elif kind == "password":
         params = {"digits": min(3, 2 + tier)}
+    elif kind == "audit":
+        params = {"lines": min(16, 8 + 4 * tier), "rules": min(4, 2 + tier)}
     else:
         params = {"rounds": min(6, 3 + tier)}
     return {"type": kind, "label": LABELS[kind], "params": params}

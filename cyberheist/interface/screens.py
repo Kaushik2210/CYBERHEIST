@@ -219,6 +219,8 @@ TIPS = {
                "Lab tools test ideas first: 'shift N' (Caesar), 'apply KEY' (Vigenere), 'unhex'."],
     "password": ["Type a whole passphrase that fits the pattern shown.",
                  "After each guess: + right place, ~ in the password but elsewhere, . not in it."],
+    "audit": ["A system log and the rules it must follow. Exactly one line breaks a rule.",
+              "Type that line's number. 'hint' names the kind of rule; a wrong line costs detection."],
     "escape": ["The countdown never stops. Answer each round with a number, lane or code.",
                "Codes and lane orders vanish when you press ENTER: memorise them first."],
 }

@@ -87,7 +87,7 @@
     "backup_credits": 250
   },
   "gauntlet": {
-    "threat_per_depth": {"easy": 0.35, "normal": 0.12, "hard": 0.05},
+    "threat_per_depth": {"easy": 0.35, "normal": 0.15, "hard": 0.07},
     "base_grace": 26,
     "grace_drop_per_depth": 0.6,
     "min_grace": 5,

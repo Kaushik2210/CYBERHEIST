@@ -60,6 +60,7 @@ added every tick during that stage.
 | `cipher` | `kind` (**required**: caesar, vigenere, substitution, binary, hex, pattern, layered), `attempts` (1–10, 3), `tough` (bool) |
 | `password` | `words` (4–20, 8), `digits` (1–4, 2), `symbols` (2–8, 4), `range` (2–10), `attempts` (1–20, 6), `hide_words`, `sum_clue` (bool), `margin` (0–10) |
 | `network` | `target` (DATABASE or BACKUP), `hidden` (0–2, 1), `locks` (0–2), `tough` (bool) |
+| `audit` | `lines` (6–18; 8/12/16 by difficulty), `rules` (1–4; 2/3/4 by difficulty), `attempts` (1–10, 3) |
 | `escape` | `rounds` (1–8, 3), `slack` (0–20, 4), `tough` (bool) |
 
 Every lock is still solvable: attempts never drop below what the solver needs.

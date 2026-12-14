@@ -26,7 +26,7 @@ from cyberheist.systems import gauntlet  # noqa: E402
 
 OUT = ROOT / "docs" / "demo.svg"
 ROWS, COLS = 24, 80
-SEED = 42                       # depth 1 is a firewall, depth 2 a cipher
+SEED = 1                        # depth 1 is a firewall, depth 2 a log audit
 Frame = tuple[list[str], float]
 
 
