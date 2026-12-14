@@ -4,7 +4,7 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0] - 2026-12-14
 
 ### Added
 - **Log audit**, a new challenge type: a short, made-up system log and the rules it must
@@ -154,6 +154,7 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
+[0.6.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.4.0
 [0.3.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.3.0
