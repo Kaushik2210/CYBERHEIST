@@ -3,7 +3,7 @@
 [![tests](https://github.com/Kaushik2210/CYBERHEIST/actions/workflows/tests.yml/badge.svg)](https://github.com/Kaushik2210/CYBERHEIST/actions/workflows/tests.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![No dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
-[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](https://github.com/Kaushik2210/CYBERHEIST/blob/main/LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/cyberheist)](https://pypi.org/project/cyberheist/)
 [![Release](https://img.shields.io/github/v/release/Kaushik2210/CYBERHEIST)](https://github.com/Kaushik2210/CYBERHEIST/releases)
 
@@ -14,7 +14,7 @@ locally: every "network", password and file is generated game data. There is no
 networking and no real tool or target anywhere in the code.
 
 <p align="center">
-  <img src="docs/demo.svg" alt="Animated demo: a gauntlet run with a firewall, a cipher, a perk choice and a cash-out" width="720">
+  <img src="https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/demo.svg" alt="Animated demo: a gauntlet run with a firewall, a cipher, a perk choice and a cash-out" width="720">
 </p>
 <p align="center"><sub>A real recorded session, replayed. Regenerate it with <code>python tools/demo.py</code>.</sub></p>
 
@@ -30,26 +30,26 @@ Captured from real game runs with `python tools/screenshots.py`.
 
 | | |
 |---|---|
-| ![Main menu](docs/screenshots/02-main-menu.svg) | ![Firewall puzzle](docs/screenshots/03-firewall.svg) |
+| ![Main menu](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/02-main-menu.svg) | ![Firewall puzzle](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/03-firewall.svg) |
 | **Main menu** | **Firewall:** Mastermind-style rule chain with the detection HUD |
-| ![Cipher lab](docs/screenshots/04-cipher-lab.svg) | ![Password recovery](docs/screenshots/06-password.svg) |
+| ![Cipher lab](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/04-cipher-lab.svg) | ![Password recovery](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/06-password.svg) |
 | **Cipher lab:** hints and the `apply KEY` tool | **Password:** pattern clues and per-position marks |
-| ![Network mapping](docs/screenshots/05-network-map.svg) | ![Escape sequence](docs/screenshots/07-escape.svg) |
+| ![Network mapping](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/05-network-map.svg) | ![Escape sequence](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/07-escape.svg) |
 | **Network:** scan layer by layer, then pick a route | **Escape:** memorise, the screen clears, answer before the countdown ends |
-| ![Black market](docs/screenshots/08-black-market.svg) | ![Hacker profile](docs/screenshots/09-profile.svg) |
+| ![Black market](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/08-black-market.svg) | ![Hacker profile](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/09-profile.svg) |
 | **Black market** | **Profile and statistics** |
 
-| ![Mission complete](docs/screenshots/10-mission-complete.svg) | ![Daily challenge](docs/screenshots/11-daily-challenge.svg) |
+| ![Mission complete](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/10-mission-complete.svg) | ![Daily challenge](https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/11-daily-challenge.svg) |
 |---|---|
 | **Mission complete:** itemised rewards and an achievement | **Daily challenge:** score card and your daily bests |
 
 <p align="center">
-  <img src="docs/screenshots/12-debrief.svg" alt="Run debrief after a firewall stage, and the run summary" width="720">
+  <img src="https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/12-debrief.svg" alt="Run debrief after a firewall stage, and the run summary" width="720">
 </p>
 <p align="center"><b>Run debrief:</b> the guess that ignored a clue, your probes against the solver's, and where detection came from</p>
 
 <p align="center">
-  <img src="docs/screenshots/13-gauntlet.svg" alt="Choosing a gauntlet perk, then cashing out" width="720">
+  <img src="https://raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/screenshots/13-gauntlet.svg" alt="Choosing a gauntlet perk, then cashing out" width="720">
 </p>
 <p align="center"><b>The gauntlet:</b> take a perk and go deeper, or cash out while you can</p>
 
@@ -281,8 +281,8 @@ tick budget, and playtests it. Try your mission with `cyberheist --play-mission 
 The checker lists every problem in every file. It then plays each mission with the
 autopilot on all three difficulties and flags any the autopilot can't clear on Easy.
 Bad files are skipped, never crash the game. The full format, with every stage param
-and its range, is in [docs/mission-format.md](docs/mission-format.md). A working
-example is in [docs/examples/example-mission.toml](docs/examples/example-mission.toml).
+and its range, is in [docs/mission-format.md](https://github.com/Kaushik2210/CYBERHEIST/blob/main/docs/mission-format.md). A working
+example is in [docs/examples/example-mission.toml](https://github.com/Kaushik2210/CYBERHEIST/blob/main/docs/examples/example-mission.toml).
 
 ## Tests
 
@@ -312,12 +312,12 @@ coverage check (at least 90%).
 ## Contributing
 
 Contributions are welcome, especially the campaign missions and the data-extraction
-challenge. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, rules and how to open a
+challenge. See [CONTRIBUTING.md](https://github.com/Kaushik2210/CYBERHEIST/blob/main/CONTRIBUTING.md) for setup, rules and how to open a
 pull request.
 
 ## License
 
-[MIT](LICENSE) © 2026 Kaushik
+[MIT](https://github.com/Kaushik2210/CYBERHEIST/blob/main/LICENSE) © 2026 Kaushik
 
 ## Engineering decisions
 

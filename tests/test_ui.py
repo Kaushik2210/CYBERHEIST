@@ -119,3 +119,14 @@ def test_version_is_consistent_everywhere(capsys):
 def test_settings_validation():
     s = Settings(CFG["defaults"], {"theme": "pink", "difficulty": "hard", "animation_speed": 99})
     assert s.get("theme") == "green" and s.get("difficulty") == "hard" and s.get("animation_speed") == 1.0
+
+
+def test_readme_uses_full_urls_so_pypi_can_show_its_images_and_links():
+    """PyPI shows the README without the repo's files, so relative paths break there."""
+    import re
+    from pathlib import Path
+    text = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+    targets = re.findall(r'<img[^>]+src="([^"]+)"', text) + re.findall(r"\]\(([^)\s]+)\)", text)
+    relative = [t for t in targets if not t.startswith(("https://", "http://", "#", "mailto:"))]
+    assert relative == [], relative
+    assert any("raw.githubusercontent.com/Kaushik2210/CYBERHEIST/main/docs/demo.svg" in t for t in targets)
