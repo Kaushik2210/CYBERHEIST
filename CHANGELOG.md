@@ -4,6 +4,13 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-19
+
+### Fixed
+- **Images and links on the PyPI page:** the README pointed to its screenshots, demo and
+  docs with relative paths, which only work on GitHub. They now use full URLs, so they
+  show on PyPI too. A test keeps it that way.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
@@ -154,6 +161,7 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
+[0.6.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.4.0
