@@ -4,7 +4,7 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-22
 
 ### Added
 - **Play in the browser:** the real game runs in a web page with Pyodide, published to
@@ -184,6 +184,7 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
+[0.7.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.7.0
 [0.6.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.0
 [0.5.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.5.0
