@@ -22,7 +22,7 @@ def test_daily_seed_and_run_are_the_same_all_day():
     assert build_daily(DAY).stages == build_daily(DAY).stages
     assert build_daily(DAY).stages != build_daily(DAY + dt.timedelta(days=1)).stages
     kinds = [s["type"] for s in build_daily(DAY).stages]
-    assert kinds == ["network", "firewall", "cipher", "password", "escape"]
+    assert kinds == ["network", "firewall", "cipher", "password", "audit", "escape"]
 
 
 def test_run_seed_includes_the_puzzle_version():
@@ -32,7 +32,13 @@ def test_run_seed_includes_the_puzzle_version():
 
 # Fingerprint of the daily run for DAY on Normal: a hash of every answer the autopilot
 # types. It only changes when the puzzles themselves change, not when UI text does.
-DAILY_FINGERPRINT = {1: "ebe89426ab50add7"}
+DAILY_FINGERPRINT = {1: "ebe89426ab50add7", 2: "12eb1282caddf1a0"}
+
+
+def test_the_daily_includes_a_log_audit():
+    m = build_daily(DAY)
+    assert [st["type"] for st in m.stages] == ["network", "firewall", "cipher", "password", "audit", "escape"]
+    assert DAILY_VERSION == 2
 
 
 def test_daily_puzzles_unchanged_for_this_version():
@@ -48,7 +54,9 @@ def test_daily_puzzles_unchanged_for_this_version():
                 build_daily(DAY), "normal")
     answers = [line for line in io.output if line.startswith("<") and line.endswith(">")]
     fingerprint = hashlib.sha256("\n".join(answers).encode()).hexdigest()[:16]
-    assert fingerprint == DAILY_FINGERPRINT.get(DAILY_VERSION), (
+    if DAILY_VERSION not in DAILY_FINGERPRINT:
+        raise AssertionError(f"Record the fingerprint for the new version here: {DAILY_VERSION}: '{fingerprint}'")
+    assert fingerprint == DAILY_FINGERPRINT[DAILY_VERSION], (
         "The daily puzzles changed. Bump DAILY_VERSION in systems/daily.py so old and new "
         f"scores aren't mixed, then record the new fingerprint here: {DAILY_VERSION + 1}: '{fingerprint}'")
 

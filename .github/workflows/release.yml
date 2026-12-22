@@ -16,6 +16,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write        # signs the build provenance below
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
@@ -36,6 +40,15 @@ jobs:
         run: |
           python tools/build_pyz.py pyz/cyberheist.pyz
           cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/pyz/cyberheist.pyz" --version
+      - name: Scoop manifest for the pyz
+        run: python tools/scoop_manifest.py "$(python -c 'import cyberheist; print(cyberheist.__version__)')" pyz/cyberheist.pyz
+      - name: Sign build provenance for the wheel, source and pyz
+        if: github.ref_type == 'tag'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: |
+            dist/*
+            pyz/cyberheist.pyz
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
@@ -90,4 +103,4 @@ jobs:
             python tools/release_notes.py "$TAG" > notes.md
             gh release create "$TAG" --title "CYBERHEIST ${TAG#v}" --notes-file notes.md --verify-tag
           fi
-          gh release upload "$TAG" dist/* pyz/cyberheist.pyz --clobber
+          gh release upload "$TAG" dist/* pyz/cyberheist.pyz pyz/cyberheist.json --clobber

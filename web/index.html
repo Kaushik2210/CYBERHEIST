@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CYBERHEIST: play in your browser</title>
+  <meta name="description" content="Play CYBERHEIST, a terminal puzzle game set in a fictional cyberpunk city, right in your browser. No install, no account.">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23061208'/%3E%3Cpath d='M3 5l3 3-3 3M8 11h5' stroke='%2339e27a' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/css/xterm.css"
+        integrity="sha384-n2n7twoohnW+d3myBKaUgl7DSiwidw6MkQy9oesGzkPpMjejKRR3XlnD+5yCdtBD" crossorigin="anonymous">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#terminal">Skip to the game</a>
+  <header class="top">
+    <div class="wrap">
+      <h1 class="logo"><span aria-hidden="true">&gt;_</span> CYBERHEIST</h1>
+      <p class="tagline">A terminal heist game. Fictional networks, real puzzles. It runs entirely in this tab.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="status" class="status" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="status-text">Loading Python (about 12 MB the first time, cached after that)</span>
+      <progress id="progress" aria-label="Loading"></progress>
+    </div>
+
+    <section class="screen" aria-label="Game terminal">
+      <div id="terminal" tabindex="-1"></div>
+    </section>
+
+    <div class="actions">
+      <button type="button" id="restart">Restart</button>
+      <button type="button" id="download">Download save</button>
+      <button type="button" id="wipe" class="danger">Delete browser save</button>
+    </div>
+    <p id="notice" class="notice" hidden></p>
+
+    <section class="help" aria-labelledby="how">
+      <h2 id="how">How to play</h2>
+      <ul>
+        <li>Click the terminal, type an answer and press <kbd>Enter</kbd>. Menus take a number or a letter.</li>
+        <li>Type <kbd>help</kbd> in a puzzle for its commands. <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the current run.</li>
+        <li>Your progress is saved in this browser only. "Download save" gives you the save file: put it at
+          <code>~/.cyberheist/save.db</code> to carry on in the terminal version.</li>
+        <li>Prefer a real terminal? <code>pipx install cyberheist</code></li>
+      </ul>
+      <p class="links">
+        <a href="https://github.com/Kaushik2210/CYBERHEIST">Source on GitHub</a>
+        <a href="https://pypi.org/project/cyberheist/">PyPI</a>
+        <a href="https://github.com/Kaushik2210/CYBERHEIST/issues">Report a problem</a>
+      </p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@6.0.0/lib/xterm.js"
+          integrity="sha384-f/1U6Z9wM4D71a5eRXEZnyOTMOvjqxr2XLwh+Go1OvIl3L3tOcvUrzudnhbECwl4" crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+</html>

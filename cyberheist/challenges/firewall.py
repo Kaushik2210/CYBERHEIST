@@ -1,7 +1,6 @@
 """Firewall puzzle: a Mastermind-style ordered sequence of fictional rule tokens."""
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass, field
 from itertools import permutations, product
 from collections.abc import Iterator
@@ -20,7 +19,10 @@ def score(secret: tuple[int, ...], guess: tuple[int, ...]) -> tuple[int, int]:
     Counts are multiset-aware, so chains with repeated rules score correctly.
     """
     exact = sum(s == g for s, g in zip(secret, guess))
-    common = sum((Counter(secret) & Counter(guess)).values())
+    if len(set(secret)) == len(secret) and len(set(guess)) == len(guess):
+        common = len(set(secret) & set(guess))          # no repeats: a set intersection is enough
+    else:                                                # repeats: count each rule on both sides
+        common = sum(min(secret.count(t), guess.count(t)) for t in set(guess))
     return exact, common - exact
 
 
@@ -105,11 +107,19 @@ class FirewallPuzzle:
         self.attempts += 1
 
     def next_solver_guess(self) -> str:
-        """Answer the autopilot would type next (consistent with all feedback so far)."""
-        for cand in candidates(len(self.pool), self.length, self.repeats):
-            if all(score(cand, g) == fb for g, fb in self.history):
-                return " ".join(str(i + 1) for i in cand)
-        return " ".join(str(i + 1) for i in self.secret)
+        """Answer the autopilot would type next: the first chain that fits all feedback so far.
+
+        The narrowed list is kept between calls and only filtered by feedback it hasn't seen,
+        instead of rescanning every chain against the whole history each turn.
+        """
+        cache = self.__dict__.setdefault("_solver", {"seen": 0, "pool": None})
+        if cache["pool"] is None:
+            cache["pool"] = list(candidates(len(self.pool), self.length, self.repeats))
+        for g, fb in self.history[cache["seen"]:]:
+            cache["pool"] = [c for c in cache["pool"] if score(c, g) == fb]
+        cache["seen"] = len(self.history)
+        best = cache["pool"][0] if cache["pool"] else self.secret
+        return " ".join(str(i + 1) for i in best)
 
 
 def generate(rng: GameRNG, pool_size: int, length: int, attempts: int,

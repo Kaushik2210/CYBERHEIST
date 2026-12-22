@@ -26,7 +26,7 @@ from cyberheist.systems import gauntlet  # noqa: E402
 
 OUT = ROOT / "docs" / "demo.svg"
 ROWS, COLS = 24, 80
-SEED = 1                        # depth 1 is a firewall, depth 2 a log audit
+SEED = 46                       # depth 1 is a firewall, depth 2 a log audit
 Frame = tuple[list[str], float]
 
 
@@ -73,7 +73,7 @@ def record() -> list[Frame]:
     io = Player(["g", "y", " ".join(str(i + 1) for i in opening)])
     ui = make_ui(io)
     io.buf = ""
-    ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, b = back")
+    ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, t = training, b = back")
     screens.gauntlet_intro(ui, SEED, "normal", False)
     ui.confirm("Enter the gauntlet?")
     r = gauntlet.run_gauntlet(ui, SEED, CFG, "normal", debrief=True)

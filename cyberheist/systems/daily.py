@@ -14,7 +14,7 @@ CIPHERS = ("caesar", "vigenere", "substitution", "layered", "pattern", "hex")
 # stage parameters). Each version gets its own seeds and its own score boards, so scores
 # are only ever compared between players who faced the same puzzles.
 # tests/test_replay.py fails with a reminder if generation changes without a bump.
-DAILY_VERSION = 1
+DAILY_VERSION = 2          # 2: a log audit joined the run
 DAILY_KEY = f"daily-v{DAILY_VERSION}"
 
 
@@ -37,14 +37,15 @@ def build_daily(day: dt.date) -> Mission:
         {"type": "firewall", "label": "Perimeter lock", "params": {"pool": rng.randint(6, 7), "length": 4}},
         {"type": "cipher", "label": "Intercept", "params": {"kind": rng.choice(CIPHERS)}},
         {"type": "password", "label": "Admin account", "params": {"digits": rng.randint(2, 3)}},
+        {"type": "audit", "label": "Audit trail", "params": {"lines": rng.choice([12, 14]), "rules": 3}},
         {"type": "escape", "label": "Exfiltration", "params": {"rounds": rng.randint(3, 4)}},
     ]
     return Mission(
         mid=0, title=f"Daily Challenge {day.isoformat()}", tier="Daily",
         intro="A fresh target every day. Everyone gets the same one.",
-        briefing="Clear all five systems. Your best score for today is kept.",
-        primary=["Clear all five stages"], optional=[], stages=stages,
-        par_ticks=70, grace_ticks=60, max_ticks=260, reward_xp=0, reward_credits=0,
+        briefing="Clear all six systems. Your best score for today is kept.",
+        primary=["Clear all six stages"], optional=[], stages=stages,
+        par_ticks=76, grace_ticks=66, max_ticks=280, reward_xp=0, reward_credits=0,
         completion="Daily run complete.", events=True)
 
 

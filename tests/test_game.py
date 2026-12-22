@@ -88,7 +88,8 @@ def test_unlock_order_and_rewards(tmp_path):
 
 def test_failure_screen_and_counters(tmp_path):
     three = [m for m in MISSIONS if m.mid == 3]
-    g, io = run(tmp_path, ["Neo_01", "2", "y", "wrong", "wrong", "", "8"], missions=three)
+    # The two empty answers: the wait after the failure screen, then the walkthrough offer.
+    g, io = run(tmp_path, ["Neo_01", "2", "y", "wrong", "wrong", "", "", "8"], missions=three)
     assert "CONNECTION TERMINATED" in io.text()
     assert g.player.failures == 1 and g.progress[3]["status"] == "available" and g.stats["streak"] == 0
 

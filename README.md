@@ -56,7 +56,7 @@ Captured from real game runs with `python tools/screenshots.py`.
 ## Replay features
 
 - **The gauntlet.** In MISSION DATABASE, press `g`. It's an endless run: every block of
-  five depths has one of each challenge type in a shuffled order. Puzzles grow up to a
+  eight depths has one of each challenge type in a shuffled order. Puzzles grow up to a
   ceiling, while detection rises faster at every depth. After each stage, take one of
   three perks (eight in total) or cash out. Getting caught keeps your score but halves
   the payout. Your top five runs per difficulty are saved. Every permanent perk has a
@@ -82,7 +82,7 @@ Captured from real game runs with `python tools/screenshots.py`.
   the escape round you missed. Runs with several stages end with a summary table and
   the stage that leaked the most detection. Turn it off in SETTINGS.
 - **Daily challenge.** In MISSION DATABASE, press `d`. Every player gets the same
-  five-stage run each day (network, firewall, cipher, password, escape), built from the
+  six-stage run each day (network, firewall, cipher, password, log audit, escape), built from the
   date plus a puzzle version (seed `2026111801` is 18 Nov 2026, version 1). It works even
   before the campaign is installed.
 - **Versioned daily puzzles.** If an update changes which puzzles a date produces,
@@ -93,12 +93,27 @@ Captured from real game runs with `python tools/screenshots.py`.
   par, 4 per % of peak detection and 30 per wrong guess, plus 200 for beating par and
   300 for a ghost run. Your best per day and difficulty is saved and shown as a board.
   Daily runs pay out XP and credits based on the score.
+- **Training range.** Press `t` in MISSION DATABASE to practise any one challenge type
+  as often as you like. Nothing is at stake: no detection or time failure, no rewards,
+  nothing saved.
+- **"Show me how."** After you lose a campaign mission or a training drill, press `s` and
+  the solver replays that same stage on the same seed, explaining its method first. It
+  isn't offered on daily, weekly or gauntlet runs, which have score boards.
+- **Recorded runs.** Every mission, daily and gauntlet run is recorded (the seed plus
+  what you typed; the last 20 are kept next to your save). `cyberheist --replay last`
+  plays the most recent one back exactly as it happened.
+- **Mastery.** An Adept achievement for clearing each challenge type 25 times, and
+  Polymath for clearing all eight.
 - **Adaptive difficulty.** Turn it on in SETTINGS. Two failures in a row step the
   difficulty down. Three clean wins in a row (peak detection under 40%) step it up.
 
 ## Install and play
 
-Python 3.11 or newer. No other dependencies.
+**No install at all:** [play in your browser](https://kaushik2210.github.io/CYBERHEIST/).
+It runs the real game with [Pyodide](https://pyodide.org/) in the page. The first load
+downloads about 12 MB; progress is saved in that browser only.
+
+To play in a terminal you need Python 3.11 or newer. No other dependencies.
 
 The quickest way is [pipx](https://pipx.pypa.io/), which installs the game in its own
 environment and gives you a `cyberheist` command:
@@ -127,6 +142,17 @@ python cyberheist.pyz
 ```
 
 It's the whole game in one file. Saves go to the same place as an installed copy.
+To check that a downloaded file was built by this repository's release workflow:
+`gh attestation verify cyberheist.pyz --repo Kaushik2210/CYBERHEIST`.
+
+**Windows with [Scoop](https://scoop.sh/):**
+
+```bash
+scoop install https://github.com/Kaushik2210/CYBERHEIST/releases/latest/download/cyberheist.json
+```
+
+(There's no winget package: winget needs a Windows installer or executable, and the game
+ships as Python.)
 
 To install the latest code from GitHub instead of PyPI:
 
@@ -181,6 +207,8 @@ python -m cyberheist
 | `--new-mission [DIR]` | Answer three questions to write a starter mission file (default folder `~/.cyberheist/missions`), checked and playtested. |
 | `--play-mission FILE` | Play one mission file on its own, with no rewards or progress. |
 | `--check-missions [DIR]` | Check every mission file and playtest each with the autopilot. |
+| `--replay last` / `--replay FILE` | Play back a recorded run. `--replay-speed 0` shows it instantly (default 0.03 s a letter). |
+| `--doctor` | Check Python, the terminal, colour, Unicode, the save file and mission files, changing nothing. Paste its output into bug reports. |
 
 When a game update changes the save format, the old file is copied to
 `save.backup-v<N>.db` first, so an older version of the game can still open it.
@@ -220,6 +248,8 @@ Between stages: ENTER continues, `P` opens the pause menu (resume or abort).
 | Cipher lab | the plaintext; `hint`, `shift N` (Caesar, layered), `apply KEY` (Vigenère), `unhex` (layered) |
 | Password | a full guess matching the pattern; marks are `+` right place, `~` elsewhere, `.` absent |
 | Log audit | the number of the one log line that breaks a listed rule; `hint` names the kind of rule |
+| Logic lock | the relays in slot order, e.g. `C A D B`; `hint` places one relay |
+| Patch circuit | a terminal letter and its moves, e.g. `A RRDDL`; `board`, `clear A`, `hint` |
 | Escape | an option number or lane name, a code, or a lane sequence from memory (names or initials: `B R G`) |
 
 Black market: `buy N`, `equip N`, `unequip N`, `b`. Up to 2 passives equipped.

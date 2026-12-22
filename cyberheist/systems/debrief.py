@@ -126,6 +126,16 @@ def summarize(log: StageLog, det: dict[str, Any]) -> tuple[list[str], list[str]]
         if log.wrong:
             tips.append("Check each line against every rule in turn before you answer. "
                         "A Quantum Decoder marks three clean lines.")
+    elif log.kind == "logic":
+        facts.append(_plural(log.wrong, "wrong order") if log.wrong else "solved first time")
+        if log.wrong:
+            tips.append("Start with the fixed clues ('is in slot'), then rule out slots with the 'not' clues. "
+                        "'Left of' and 'next to' clues settle the rest.")
+    elif log.kind == "circuit":
+        facts.append(_plural(log.wrong, "route that didn't fit") if log.wrong else "every route fit first time")
+        if log.wrong:
+            tips.append("Route the pair with the fewest ways round the walls first; open pairs can bend "
+                        "around it later. 'clear A' undoes a route for free.")
     elif log.kind == "shell" and log.commands:
         facts.append(f"{_plural(log.commands, 'command')} (minimum 3: scan, connect, cat)")
     return facts, tips

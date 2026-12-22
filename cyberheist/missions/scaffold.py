@@ -13,10 +13,11 @@ from collections.abc import Callable
 
 from cyberheist.missions import loader
 
-STAGE_TYPES = ("shell", "network", "firewall", "cipher", "password", "audit", "escape")
+STAGE_TYPES = ("shell", "network", "firewall", "cipher", "password", "audit", "logic", "circuit", "escape")
 FEELS = ("easy", "normal", "hard")
 # Rough ticks a careful player needs per stage, used to size the tick budget.
-TICKS = {"shell": 6, "network": 22, "firewall": 14, "cipher": 6, "password": 14, "audit": 6, "escape": 8}
+TICKS = {"shell": 6, "network": 22, "firewall": 14, "cipher": 6, "password": 14, "audit": 6, "logic": 5,
+         "circuit": 8, "escape": 8}
 BUDGET = {"easy": (2.0, 5.0), "normal": (1.6, 4.0), "hard": (1.3, 3.0)}     # grace, max as multiples of par
 PARAMS: dict[str, dict[str, dict[str, Any]]] = {
     "shell": {"easy": {}, "normal": {}, "hard": {}},
@@ -28,9 +29,13 @@ PARAMS: dict[str, dict[str, dict[str, Any]]] = {
     "escape": {"easy": {"rounds": 3}, "normal": {"rounds": 4}, "hard": {"rounds": 5}},
     "audit": {"easy": {"lines": 8, "rules": 2}, "normal": {"lines": 12, "rules": 3},
               "hard": {"lines": 16, "rules": 4}},
+    "logic": {"easy": {"size": 3}, "normal": {"size": 4}, "hard": {"size": 5}},
+    "circuit": {"easy": {"size": 5, "pairs": 2}, "normal": {"size": 6, "pairs": 3}, "hard": {"size": 7, "pairs": 4}},
 }
 LABELS = {"shell": "Orientation", "network": "Map the grid", "firewall": "Perimeter lock",
-          "cipher": "Intercept", "password": "Admin login", "audit": "Log audit", "escape": "Way out"}
+          "cipher": "Intercept", "password": "Admin login", "audit": "Log audit", "logic": "Relay lock",
+          "circuit": "Patch circuit",
+          "escape": "Way out"}
 
 
 def _value(v: Any) -> str:

@@ -6,6 +6,7 @@ import sys
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
+from typing import Protocol
 
 from cyberheist.core.state import ScriptExhausted
 from cyberheist.interface.theme import Theme
@@ -102,12 +103,22 @@ class ScriptedIO:
         return "\n".join(self.output)
 
 
+class GameIO(Protocol):
+    """What the UI needs from an input/output: ConsoleIO, ScriptedIO, or a wrapper around either."""
+
+    def write(self, text: str = "", end: str = "\n") -> None: ...
+    def read(self, prompt: str, auto: Callable[[], str] | None = None) -> str: ...
+    def sleep(self, seconds: float) -> None: ...
+    def bell(self) -> None: ...
+    def clear(self) -> None: ...
+
+
 class UI:
     """Drawing helpers bound to an IO and a theme."""
 
     WIDTH = 78
 
-    def __init__(self, io: ConsoleIO | ScriptedIO, theme: Theme, typewriter: bool = True,
+    def __init__(self, io: GameIO, theme: Theme, typewriter: bool = True,
                  speed: float = 1.0, animations: bool = True, sound: bool = False, plain: bool = False) -> None:
         """Create the UI facade. ``plain`` is screen-reader mode: no frames, bars or art."""
         self.io = io

@@ -41,6 +41,8 @@ PARAMS: dict[str, dict[str, tuple[Any, ...]]] = {
                 "locks": (INT, 0, 2), "tough": (BOOL,)},
     "escape": {"rounds": (INT, 1, 8), "slack": (INT, 0, 20), "tough": (BOOL,)},
     "audit": {"lines": (INT, 6, 18), "rules": (INT, 1, 4), "attempts": (INT, 1, 10)},
+    "logic": {"size": (INT, 3, 5), "attempts": (INT, 1, 10)},
+    "circuit": {"size": (INT, 4, 8), "pairs": (INT, 1, 5), "attempts": (INT, 1, 10)},
 }
 COMMON_PARAMS = {"patrol": ((int, float), 0, 5)}
 OPTIONAL_KINDS = ("max_ticks", "max_detection", "hidden_node", "no_wrong")

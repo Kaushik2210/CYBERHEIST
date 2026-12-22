@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from collections.abc import Callable, Iterable
 
-from cyberheist.challenges import audit, encryption, escape, firewall, network, password
+from cyberheist.challenges import audit, circuit, encryption, escape, firewall, logic, network, password
 from cyberheist.challenges.detection import DetectionMeter
 from cyberheist.core.rng import GameRNG
 from cyberheist.core.state import MissionAborted, MissionFailed
@@ -64,6 +64,7 @@ class MissionContext:
         self.debrief = True
         self.tips: set[str] = set()
         self.last_answer = ""
+        self.practice = False
         self.extra_attempts = 0
         self.objective = ""
         self.help_text = ""
@@ -104,7 +105,9 @@ class MissionContext:
             self.ui.say("  careless probe: contradicts earlier feedback, full detection", "warn")
 
     def check(self) -> None:
-        """Raise MissionFailed when a failure condition is met."""
+        """Raise MissionFailed when a failure condition is met (never in practice)."""
+        if self.practice:
+            return
         if self.meter.failed:
             raise MissionFailed("Detection reached 100%. Trace complete.")
         if self.ticks > self.max_ticks:
@@ -118,13 +121,15 @@ class MissionContext:
     def hud(self) -> None:
         """Print the one-line heads-up display, kept within 80 columns."""
         m = self.meter
+        limit = "" if self.practice else f"/{self.max_ticks}"     # practice has no real time limit
         if self.ui.plain:
-            self.ui.say(f"Detection {m.level:.0f} percent, {m.status}. Ticks {self.ticks:.0f} of {self.max_ticks}."
+            self.ui.say(f"Detection {m.level:.0f} percent, {m.status}. Ticks {self.ticks:.0f}"
+                        + ("" if self.practice else f" of {self.max_ticks}") + "."
                         + (f" Goal: {self.objective}." if self.objective else ""))
             return
         bar = self.ui.bar(m.level, 100, 12, m.role)
         left = (f"DET {bar} {m.level:3.0f}% {self.ui.paint(f'{m.status:<8}', m.role)} | "
-                f"T {self.ticks:.0f}/{self.max_ticks} | ")
+                f"T {self.ticks:.0f}{limit} | ")
         room = 80 - visible_len(left)
         goal = self.objective if len(self.objective) <= room else self.objective[:room - 3] + "..."
         self.ui.say(left + self.ui.paint(goal, "dim"))
@@ -211,10 +216,16 @@ class MissionContext:
                 return f"Decoder: character {got[0] + 1} is '{got[1]}'." if got else None
             if kind == "cipher":
                 return f"Decoder: {p.reveal_detail()}"
+            if kind == "circuit":
+                got = p.hint()
+                return f"Decoder: route {got[0]} starts {got[1]}." if got else None
+            if kind == "logic":
+                got = p.reveal()
+                return f"Decoder: relay {got[0]} is in slot {got[1]}." if got else None
             if kind == "audit":
                 clean = p.reveal_clean()
                 return f"Decoder: line(s) {', '.join(map(str, clean))} are clean." if clean else None
-        if iid == "emergency_override" and kind in ("firewall", "password", "cipher", "audit"):
+        if iid == "emergency_override" and kind in ("firewall", "password", "cipher", "audit", "logic", "circuit"):
             p.add_attempt()
             return f"Override: +1 attempt ({p.remaining} left)."
         if iid == "data_scanner" and kind == "network":
@@ -371,6 +382,96 @@ def play_audit(ctx: MissionContext, params: dict[str, Any]) -> None:
         else:
             ctx.ui.warn(f"Line {raw} is clean.")
             ctx.wrong()
+
+
+LOGIC_SIZES = {"easy": 3, "normal": 4, "hard": 5}
+
+
+def play_logic(ctx: MissionContext, params: dict[str, Any]) -> None:
+    """Interactive logic-grid lock: work out the one order of relays the clues allow."""
+    p = logic.generate(ctx.rng.fork("logic"), size=params.get("size", LOGIC_SIZES[ctx.difficulty]),
+                       attempts=params.get("attempts", 3) + max(0, ctx.diff["attempt_bonus"]))
+    p.attempts += ctx.extra_attempts
+    ctx.puzzle, ctx.stage_kind = p, "logic"
+    relays = " ".join(logic.LETTERS[:p.size])
+    ctx.objective = "Put the relays in slot order"
+    ctx.help_text = (f"Type relays {relays} in slot order, slot 1 first, e.g. '{' '.join(reversed(relays.split()))}'. "
+                     "'hint' places one relay (costs ticks).")
+    ctx.ui.box("LOGIC LOCK", [f"Relays {relays} sit in slots 1-{p.size}, one per slot.", ""] + p.clue_lines()
+               + ["", ctx.ui.paint(f"Exactly one order fits. {p.attempts} attempts.", "dim")])
+    while not p.solved:
+        if p.remaining <= 0:
+            raise MissionFailed("Logic lock sealed: no attempts left.")
+        ctx.hud()
+        raw = ctx.ask(f"order ({p.remaining} left)", p.solver_answer).strip()
+        if raw.lower() == "hint":
+            got = p.reveal()
+            ctx.ui.info(f"Hint: relay {got[0]} is in slot {got[1]}." if got else "No hints left.")
+            if got:
+                ctx.log.hints += 1
+                ctx.spend("hint")
+            continue
+        result = p.guess(raw)
+        if result is None:
+            ctx.ui.warn(f"Type the relays in slot order, each of {relays} once. Example: "
+                        f"{' '.join(reversed(relays.split()))}")
+        elif result[0]:
+            ctx.spend()
+            ctx.ui.ok("Order confirmed. The lock opens.")
+        else:
+            ctx.ui.warn(f"Wrong order: {result[1]} of {p.size} relays in the right slot.")
+            ctx.wrong()
+
+
+CIRCUIT_SIZES = {"easy": (5, 2), "normal": (6, 3), "hard": (7, 4)}
+
+
+def play_circuit(ctx: MissionContext, params: dict[str, Any]) -> None:
+    """Interactive circuit routing: connect each pair of terminals without crossings."""
+    size, pairs = CIRCUIT_SIZES[ctx.difficulty]
+    b = circuit.generate(ctx.rng.fork("circuit"), size=params.get("size", size), pairs=params.get("pairs", pairs),
+                         attempts=params.get("attempts", 3) + max(0, ctx.diff["attempt_bonus"]))
+    b.attempts += ctx.extra_attempts
+    ctx.puzzle, ctx.stage_kind = b, "circuit"
+    ctx.objective = "Connect every pair of terminals"
+    ctx.help_text = ("Type a terminal letter and moves from either end: 'A RRDDL' (U D L R). Routes can't cross "
+                     "walls (#), other routes or terminals. 'clear A' removes a route, 'board' redraws, "
+                     "'hint' starts a route (costs ticks).")
+    ctx.ui.box("CIRCUIT BOARD", b.render() + ["", "Connect each pair of letters. " + ctx.help_text.split(". ")[0] + ".",
+                                              ctx.ui.paint(f"{b.attempts} attempts for routes that don't fit.", "dim")])
+    while not b.solved:
+        if b.remaining <= 0:
+            raise MissionFailed("Circuit burned out: too many routes that didn't fit.")
+        ctx.hud()
+        raw = ctx.ask(f"route ({b.remaining} left)", b.solver_answer).strip()
+        low = raw.lower()
+        if low == "board":
+            ctx.ui.box("CIRCUIT BOARD", b.render())
+            continue
+        if low == "hint":
+            got = b.hint()
+            ctx.ui.info(f"Hint: route {got[0]} starts {got[1]}." if got else "No hints left.")
+            if got:
+                ctx.log.hints += 1
+                ctx.spend("hint")
+            continue
+        if low.startswith("clear"):
+            letter = low[5:].strip().upper()
+            ctx.ui.info(f"Route {letter} cleared." if letter and b.clear(letter) else "Type 'clear' and a letter.")
+            continue
+        if " " not in raw:
+            ctx.ui.warn("Type a terminal letter and moves, e.g. 'A RRDDL'.")
+            continue
+        problem = b.route(raw)
+        ctx.spend()
+        if problem is None:
+            ctx.ui.ok(f"Route {raw.split()[0].upper()} placed.")
+            ctx.ui.box("CIRCUIT BOARD", b.render())
+        else:
+            ctx.ui.warn(problem)
+            b.wrong += 1
+            ctx.wrong()
+    ctx.ui.ok("Circuit complete. Power flows.")
 
 
 def play_password(ctx: MissionContext, params: dict[str, Any]) -> None:
@@ -597,6 +698,7 @@ def play_shell(ctx: MissionContext, params: dict[str, Any]) -> None:
 STAGES: dict[str, Callable[[MissionContext, dict[str, Any]], None]] = {
     "shell": play_shell, "firewall": play_firewall, "cipher": play_cipher,
     "password": play_password, "network": play_network, "escape": play_escape, "audit": play_audit,
+    "logic": play_logic, "circuit": play_circuit,
 }
 
 

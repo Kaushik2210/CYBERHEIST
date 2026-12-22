@@ -16,7 +16,8 @@ FULL = bool(os.environ.get("CYBERHEIST_FULL_TESTS"))
 # -- stages -----------------------------------------------------------------------------
 def test_every_block_of_depths_has_each_stage_type_once():
     n = len(gauntlet.BLOCK)
-    assert sorted(gauntlet.BLOCK) == ["audit", "cipher", "escape", "firewall", "network", "password"]
+    assert sorted(gauntlet.BLOCK) == ["audit", "cipher", "circuit", "escape", "firewall", "logic", "network",
+                                      "password"]
     for seed in range(20):
         kinds = [gauntlet.stage_for(seed, d)["type"] for d in range(1, 4 * n + 1)]
         for start in range(0, 4 * n, n):
@@ -38,7 +39,9 @@ def test_stages_get_harder_then_hold_at_a_playable_ceiling():
     assert of("escape", 0)["rounds"] < of("escape", 2)["rounds"]
     assert of("password", 0)["digits"] < of("password", 2)["digits"]
     assert of("audit", 0)["lines"] < of("audit", 2)["lines"]
-    for kind in ("escape", "password", "firewall", "network", "audit"):
+    assert of("logic", 0)["size"] < of("logic", 2)["size"]
+    assert of("circuit", 0)["pairs"] < of("circuit", 2)["pairs"]
+    for kind in ("escape", "password", "firewall", "network", "audit", "logic", "circuit"):
         assert of(kind, 8) == of(kind, 40)
     from cyberheist.missions.loader import _check_stage
     for d in range(1, 60):                              # every stage is within the mission-file limits
@@ -94,8 +97,9 @@ def test_getting_caught_keeps_the_score_but_halves_the_payout():
 
 
 def test_two_stages_of_one_type_are_different_puzzles():
-    r, io = play(lambda io: "x" if io.breaks == 10 else "1", difficulty="easy")
-    assert r.depth == 10
+    two_blocks = 2 * len(gauntlet.BLOCK)
+    r, io = play(lambda io: "x" if io.breaks == two_blocks else "1", difficulty="easy")
+    assert r.depth == two_blocks
     chains = [line for line in io.output if "CIPHER LAB" in line]
     briefs = [io.output[i + 1:i + 5] for i, line in enumerate(io.output) if "PASSPHRASE" in line]
     assert len(chains) == 2 and len(briefs) == 2 and briefs[0] != briefs[1]

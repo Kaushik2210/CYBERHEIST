@@ -1,0 +1,16 @@
+name: Idea or feature request
+description: Suggest a challenge, a mode, or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you like to see, and what would it add to the game?
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Sketches, examples from other games, or how it might work in a terminal.

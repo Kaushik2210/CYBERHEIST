@@ -221,6 +221,10 @@ TIPS = {
                  "After each guess: + right place, ~ in the password but elsewhere, . not in it."],
     "audit": ["A system log and the rules it must follow. Exactly one line breaks a rule.",
               "Type that line's number. 'hint' names the kind of rule; a wrong line costs detection."],
+    "logic": ["Relays go into numbered slots. The clues allow exactly one order.",
+              "Type the relays in slot order, slot 1 first. A wrong order says how many are placed right."],
+    "circuit": ["Connect each pair of lettered terminals without crossing walls (#) or other routes.",
+                "Type a letter and moves from either end, e.g. 'A RRDDL'. 'clear A' undoes a route."],
     "escape": ["The countdown never stops. Answer each round with a number, lane or code.",
                "Codes and lane orders vanish when you press ENTER: memorise them first."],
 }

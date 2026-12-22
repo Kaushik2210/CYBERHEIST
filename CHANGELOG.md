@@ -4,6 +4,29 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Play in the browser:** the real game runs in a web page with Pyodide, published to
+  GitHub Pages. Saves stay in that browser, and can be downloaded as a save file.
+- **Training range:** practise any one challenge type with nothing at stake.
+- **"Show me how":** after losing a campaign mission or a drill, watch the solver clear
+  the same stage, with its method explained first.
+- **Two new challenges:** the logic lock (order relays from clues) and the patch circuit
+  (route every pair of terminals without crossing). Both appear in the gauntlet.
+- **Recorded runs and `--replay`:** mission, daily and gauntlet runs are recorded and can
+  be played back exactly.
+- **`--doctor`:** checks Python, the terminal, the save file and mission files.
+- **Mastery achievements:** an Adept badge per challenge type, and Polymath.
+- **Two more audit rules:** lines out of time order, and a connection closed twice.
+- **Scoop manifest** attached to each release, and signed build provenance for release files.
+- Issue and pull request templates, a security policy, a code of conduct, and CodeQL scanning.
+
+### Changed
+- The daily run gains a log audit stage (daily puzzles are now version 2, with new boards).
+- Gauntlet blocks are eight depths long (version 3), and Normal and Hard threat was retuned.
+- The firewall solver is about five times faster.
+
 ## [0.6.1] - 2026-12-19
 
 ### Fixed

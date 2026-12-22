@@ -1,0 +1,141 @@
+"""Training range (practise one challenge), solver walkthroughs, and mastery achievements."""
+from cyberheist.core.game import Game
+from cyberheist.core.rng import GameRNG
+from cyberheist.core.state import load_config
+from cyberheist.interface.theme import Theme
+from cyberheist.interface.ui import UI, ScriptedIO, visible_len
+from cyberheist.missions.mission_runner import Mission
+from cyberheist.systems import training
+from cyberheist.systems.achievements import BY_ID, AchievementTracker
+from cyberheist.systems.statistics import STAGE_KEYS, Statistics
+
+CFG = load_config()
+
+
+def ui_for(inputs=(), autopilot=False):
+    io = ScriptedIO(list(inputs), autopilot=autopilot)
+    return UI(io, Theme(color=False, unicode=True), animations=False), io
+
+
+def test_every_training_type_builds_a_valid_stage():
+    from cyberheist.missions.loader import _check_stage
+    for kind in training.TYPES:
+        for seed in range(10):
+            stage = training.stage(kind, GameRNG(seed))
+            assert stage["type"] == kind and _check_stage(1, stage) == []
+
+
+def wrong_chain(seed, attempts):
+    """A valid firewall guess that isn't the answer to the drill built from ``seed`` on Easy."""
+    from cyberheist.challenges import firewall
+    p = firewall.generate(GameRNG(seed).fork("firewall"), 6, 4 + CFG["difficulty"]["easy"]["code_length_delta"],
+                          attempts + CFG["difficulty"]["easy"]["attempt_bonus"])
+    wrong = next(c for c in firewall.candidates(6, p.length, False) if c != p.secret)
+    return " ".join(str(i + 1) for i in wrong), p.attempts
+
+
+def test_practice_never_fails_on_detection_or_time():
+    guess, attempts = wrong_chain(5, 30)
+    ui, io = ui_for([guess] * attempts)
+    # The same careless probe again and again: in a mission this would end on detection.
+    stage = {"type": "firewall", "label": "Drill", "params": {"pool": 6, "length": 4, "attempts": 30}}
+    log = training.drill(ui, 5, CFG, stage, "easy")
+    assert log.wrong == attempts and "Detection reached 100%" not in io.text() and "locked out" in io.text()
+
+
+def test_a_drill_can_still_be_lost_by_running_out_of_attempts():
+    guess, attempts = wrong_chain(5, 3)
+    ui, io = ui_for([guess] * attempts)
+    stage = {"type": "firewall", "label": "Drill", "params": {"pool": 6, "length": 4, "attempts": 3}}
+    log = training.drill(ui, 5, CFG, stage, "easy")
+    assert not log.cleared and "locked out" in io.text()
+
+
+def test_the_walkthrough_plays_the_same_puzzle_with_the_solver_and_explains_it():
+    stage = {"type": "firewall", "label": "Drill", "params": {"pool": 6, "length": 4}}
+    guess, attempts = wrong_chain(7, 8)
+    ui, io = ui_for([guess] * 20)
+    training.drill(ui, 7, CFG, stage, "easy")
+    first_box = [line for line in io.output if "1." in line][:6]
+    ui2, io2 = ui_for()
+    training.walkthrough(ui2, 7, CFG, stage, "easy")
+    text = io2.text()
+    assert "SOLVER WALKTHROUGH" in text and "fits every result so far" in text
+    assert [line for line in io2.output if "1." in line][:6] == first_box       # same puzzle
+    assert "chain accepted" in text
+    assert max(visible_len(line) for line in io2.output) <= 80
+
+
+def test_every_type_has_an_explanation_and_a_walkthrough_that_clears_it():
+    for kind in training.TYPES:
+        ui, io = ui_for()
+        log = training.walkthrough(ui, 3, CFG, training.stage(kind, GameRNG(3)), "hard")
+        assert log.cleared, kind
+        assert " ".join(training.EXPLAIN[kind].split()[:5]) in io.text()
+
+
+class Watcher(ScriptedIO):
+    """Autopilot for puzzles; asks to see every walkthrough it is offered."""
+
+    def read(self, prompt, auto=None):
+        if "see how the solver" in prompt:
+            self.output.append("<s>")
+            return "s"
+        return super().read(prompt, auto)
+
+
+def run_game(tmp_path, inputs, missions=None):
+    io = Watcher(inputs, autopilot=True)
+    g = Game(io, tmp_path / "save.db", seed=3, missions=missions if missions is not None else [])
+    g.run()
+    return g, io
+
+
+def test_the_training_range_is_in_the_mission_database_and_pays_nothing(tmp_path):
+    g, io = run_game(tmp_path, ["Neo_01", "3", "t", "2", "b", "b", "8"])
+    text = io.text()
+    assert "TRAINING RANGE" in text and "STAGE 1/1" not in text and "DRILL" in text.upper()
+    assert "SOLVER WALKTHROUGH" in text
+    assert g.player.credits == 1000 and g.player.xp == 0 and g.stats["firewalls_cracked"] == 0
+
+
+def test_a_failed_campaign_mission_offers_a_walkthrough_of_the_failed_stage(tmp_path):
+    tight = Mission(1, "Tight Spot", "Test", "x", "x", ["x"], [],
+                    [{"type": "cipher", "label": "Locked lab", "params": {"kind": "hex", "attempts": 1}}],
+                    5, 100, 300, 100, 100, "Done.", events=False)
+
+    class Loser(ScriptedIO):
+        def read(self, prompt, auto=None):
+            if "decode" in prompt:
+                self.output.append("<wrong>")
+                return "definitely wrong"
+            if "see how the solver" in prompt:
+                self.output.append("<s>")
+                return "s"
+            return super().read(prompt, auto)
+
+    io = Loser(["Neo_01", "2", "8"], autopilot=True)
+    Game(io, tmp_path / "save.db", seed=3, missions=[tight]).run()
+    text = io.text()
+    assert "CONNECTION TERMINATED" in text and "SOLVER WALKTHROUGH" in text and "Plaintext confirmed" in text
+
+
+def test_mastery_achievements_for_each_type_and_for_clearing_every_type():
+    s = Statistics()
+    tracker = AchievementTracker()
+    assert tracker.evaluate(s) == []
+    for key in STAGE_KEYS.values():
+        s.values[key] = 1
+    assert "polymath" in [a.aid for a in tracker.evaluate(s)]
+    s.values["firewalls_cracked"] = 25
+    assert "firewall_adept" in [a.aid for a in tracker.evaluate(s)]
+    for kind in STAGE_KEYS:
+        assert f"{kind}_adept" in BY_ID
+
+
+def test_practice_hud_hides_the_time_limit():
+    ctx = training._context(UI(ScriptedIO(), Theme("green"), typewriter=False, animations=False), 1,
+                            load_config(), "normal")
+    ctx.hud()
+    line = ctx.ui.io.output[-1]
+    assert "T 0 |" in line and "10000" not in line

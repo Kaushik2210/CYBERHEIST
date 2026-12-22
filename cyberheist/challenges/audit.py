@@ -53,6 +53,21 @@ def _session_close(entries: list[Entry]) -> list[int]:
     return bad
 
 
+def _in_order(entries: list[Entry]) -> list[int]:
+    return [i for i in range(2, len(entries) + 1) if entries[i - 1].seconds < entries[i - 2].seconds]
+
+
+def _single_close(entries: list[Entry]) -> list[int]:
+    closed: set[str] = set()
+    bad = []
+    for i, e in enumerate(entries, 1):
+        if e.event == "CLOSE":
+            if e.value in closed:
+                bad.append(i)
+            closed.add(e.value)
+    return bad
+
+
 def _no_sys(entries: list[Entry]) -> list[int]:
     return [i for i, e in enumerate(entries, 1) if e.event == "LOGIN" and e.value == "sys"]
 
@@ -72,6 +87,8 @@ RULES: dict[str, Rule] = {
     "session": Rule("Every CLOSE ends a session OPENed earlier in the log.", "a CLOSE with no OPEN before it",
                     _session_close),
     "sys": Rule("The account 'sys' never logs in.", "a LOGIN by sys", _no_sys),
+    "order": Rule("Timestamps never go backwards.", "a line out of time order", _in_order),
+    "double": Rule("A session is never CLOSEd twice.", "a session closed twice", _single_close),
 }
 
 
@@ -193,6 +210,11 @@ def _break(rng: GameRNG, entries: list[Entry], rule: str) -> int | None:
         targets = [i for i, e in enumerate(entries) if e.event == "LOGIN"]
     elif rule == "backup":
         targets = [i for i, e in enumerate(entries) if e.event == "PING" and not 2 * 3600 <= e.seconds < 4 * 3600]
+    elif rule == "order":
+        targets = [i for i in range(1, len(entries) - 1) if entries[i].event in ("PING", "OPEN", "LOGIN")]
+    elif rule == "double":
+        closed = {e.value: n for n, e in enumerate(entries) if e.event == "CLOSE"}
+        targets = [i for i, e in enumerate(entries) if e.event == "PING" and any(n < i for n in closed.values())]
     else:
         targets = [i for i, e in enumerate(entries) if e.event in ("CLOSE", "PING")]
     if not targets:
@@ -205,6 +227,12 @@ def _break(rng: GameRNG, entries: list[Entry], rule: str) -> int | None:
         entries[i] = Entry(e.seconds, e.node, "LOGIN", "user", "sys")
     elif rule == "backup":
         entries[i] = Entry(e.seconds, rng.choice(SERVERS), "BACKUP", "vol", str(rng.randint(1, 9)))
+    elif rule == "order":
+        earlier = entries[i - 1].seconds - rng.randint(60, 900)
+        entries[i] = Entry(earlier, e.node, e.event, e.key, e.value)
+    elif rule == "double":
+        sid = rng.choice([c.value for c in entries[:i] if c.event == "CLOSE"])
+        entries[i] = Entry(e.seconds, rng.choice(SERVERS), "CLOSE", "sess", sid)
     else:
         entries[i] = Entry(e.seconds, rng.choice(SERVERS), "CLOSE", "sess", str(90 + rng.randint(0, 9)))
     return i + 1

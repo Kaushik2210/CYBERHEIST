@@ -105,6 +105,18 @@ in your pull request:
 python tools/screenshots.py
 ```
 
+## The browser version
+
+`web/` holds the page that runs the game in a browser with Pyodide. To try it locally:
+
+```bash
+python tools/build_web.py
+python -m http.server 8000 --directory build/web
+```
+
+Then open http://localhost:8000 (it must be `localhost` or HTTPS, for the service worker).
+Pushing to `main` publishes it to GitHub Pages.
+
 ## Commits and pull requests
 
 1. Fork the repo and create a branch from `main`, e.g. `feature/extraction` or
@@ -117,11 +129,13 @@ python tools/screenshots.py
 
 ## Reporting bugs
 
-Open an issue with:
+Open an issue (the bug template asks for these) with:
 
 - what you did and what you expected to happen
 - what happened instead, including any error message
-- your OS, Python version, and the **seed** (shown on the HACKER PROFILE screen, or
+- the output of `cyberheist --doctor`
+- if you can, the recorded run from the `replays` folder next to your save
+- the **seed** (shown on the HACKER PROFILE screen, or
   the `--seed` you launched with), so the run can be reproduced
 
 ## License

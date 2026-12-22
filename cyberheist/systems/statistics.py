@@ -11,11 +11,12 @@ KEYS = (
     "credits_earned", "highest_detection", "mission10_clears",
     "fail_streak", "clean_streak", "daily_runs", "daily_best",
     "gauntlet_runs", "gauntlet_best_depth",
-    "daily_streak", "best_daily_streak", "last_daily_day", "audits_cleared",
+    "daily_streak", "best_daily_streak", "last_daily_day", "audits_cleared", "logic_locks_opened", "circuits_routed",
 )
 CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",
-              "network": "networks_mapped", "escape": "escapes", "audit": "audits_cleared"}
+              "network": "networks_mapped", "escape": "escapes", "audit": "audits_cleared",
+              "logic": "logic_locks_opened", "circuit": "circuits_routed"}
 
 
 class Statistics:
@@ -29,6 +30,8 @@ class Statistics:
                 self.values[k] = max(0.0, float(v))
 
     def __getitem__(self, key: str) -> float:
+        if key == "challenge_types_cleared":
+            return float(sum(1 for k in STAGE_KEYS.values() if self.values[k] > 0))
         return self.values[key]
 
     def bump(self, key: str, amount: float = 1) -> None:
@@ -114,6 +117,8 @@ class Statistics:
             ("Networks mapped", str(int(v["networks_mapped"]))),
             ("Escapes", str(int(v["escapes"]))),
             ("Logs audited", str(int(v["audits_cleared"]))),
+            ("Logic locks opened", str(int(v["logic_locks_opened"]))),
+            ("Circuits routed", str(int(v["circuits_routed"]))),
             ("Wrong guesses", str(int(v["wrong_guesses"]))),
             ("Ghost runs / speed runs", f"{int(v['ghost_runs'])} / {int(v['speed_runs'])}"),
             ("Items bought / used", f"{int(v['items_bought'])} / {int(v['items_used'])}"),

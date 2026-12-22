@@ -29,8 +29,16 @@ def test_the_solver_finds_the_line_from_the_text_alone():
 
 
 def test_every_rule_gets_broken_somewhere():
-    broken = {audit.generate(GameRNG(seed), lines=16, rules=4).broken for seed in range(80)}
-    assert broken == set(audit.RULES)
+    broken = {audit.generate(GameRNG(seed), lines=16, rules=4).broken for seed in range(200)}
+    assert broken == set(audit.RULES) and len(audit.RULES) == 6
+
+
+def test_the_two_newer_rules_catch_exactly_what_they_say():
+    from cyberheist.challenges.audit import Entry
+    log = [Entry(7200, "SRV-A", "OPEN", "sess", "41"), Entry(7300, "SRV-B", "CLOSE", "sess", "41"),
+           Entry(7250, "RLY-1", "PING"), Entry(7400, "GW-1", "CLOSE", "sess", "41")]
+    assert audit.violations(log, ["order"]) == [3] and audit.violations(log, ["double"]) == [4]
+    assert audit.violations(log, ["session"]) == []
 
 
 def test_a_log_is_never_the_same_twice_and_fits_80_columns():

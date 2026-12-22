@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 
-from cyberheist.systems.statistics import Statistics
+from cyberheist.systems.statistics import STAGE_KEYS, Statistics
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,10 @@ ACHIEVEMENTS: tuple[Achievement, ...] = (
     Achievement("deep_diver", "Deep Diver", "Clear depth 10 in the gauntlet.", "gauntlet_best_depth", 10),
     Achievement("daily_devotion", "Daily Devotion", "Clear the daily challenge 7 days in a row.",
                 "best_daily_streak", 7),
+    Achievement("polymath", "Polymath", "Clear at least one stage of every challenge type.",
+                "challenge_types_cleared", len(STAGE_KEYS)),
+    *(Achievement(f"{kind}_adept", f"{kind.title()} Adept", f"Clear 25 {kind} stages.", key, 25)
+      for kind, key in STAGE_KEYS.items()),
 )
 BY_ID = {a.aid: a for a in ACHIEVEMENTS}
 

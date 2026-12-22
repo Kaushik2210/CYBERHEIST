@@ -1,12 +1,13 @@
 """Top-level game: boot, registration, the main menu and every screen behind it."""
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import shutil
 import time
 from pathlib import Path
 from typing import Any
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from cyberheist.core.player import Player, validate_alias
 from cyberheist.core.progression import compute_rewards
@@ -18,7 +19,7 @@ from cyberheist.interface.menus import Menu
 from cyberheist.interface.theme import Theme
 from cyberheist.interface.ui import UI, ConsoleIO, ScriptedIO
 from cyberheist.missions.mission_runner import Mission, MissionContext, run_mission
-from cyberheist.systems import adaptive, gauntlet
+from cyberheist.systems import adaptive, gauntlet, recording
 from cyberheist.systems.achievements import AchievementTracker, notify
 from cyberheist.systems.daily import DAILY_KEY, DAILY_VERSION, build_daily, daily_seed, run_seed, score_run
 from cyberheist.systems.black_market import BlackMarket
@@ -45,6 +46,11 @@ def load_campaign() -> tuple[list[Mission], list[str]]:
         res = load_dirs(BUNDLED_DIR, USER_DIR)
         return res.missions, res.problems
     return list(MISSIONS), []
+
+
+def checkpoint_start(checkpoint: dict[str, Any] | None) -> int:
+    """The stage index a run resumed from (0 for a fresh run)."""
+    return int(checkpoint.get("stage", 0)) if checkpoint else 0
 
 
 class Game:
@@ -233,10 +239,13 @@ class Game:
             week = self.save.get_score(f"{gauntlet.WEEKLY_KEY}-{difficulty}", gauntlet.week_key(day))
             self.ui.info(f"Weekly gauntlet {gauntlet.week_code(day)}: "
                          + (f"your best {week['best']:,} (depth {week['depth']})." if week else "not played yet."))
-            raw = self.ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, b = back")
+            raw = self.ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, t = training, b = back")
             if raw.lower() in ("b", "back", ""):
                 return
             verb, _, arg = raw.lower().partition(" ")
+            if verb == "t" and not arg:
+                self.training_range()
+                continue
             if verb == "d":
                 if not arg:
                     self.play_daily()
@@ -267,6 +276,7 @@ class Game:
                 self.ui.info("d DATE: practise a past daily, e.g. 'd 2026-12-01'. No rewards.")
                 self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
                 self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
+                self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
                 continue
             m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
             if m is None:
@@ -381,9 +391,41 @@ class Game:
             self.persist()
             self._stage_break()
 
-        result = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, checkpoint, between,
-                             debrief=self.settings.get("debrief"), tips=self._new_kinds())
+        tips = self._new_kinds()
+        with self._recording("mission", seed, difficulty, tips, mission=None if checkpoint else m) as rec:
+            result = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, checkpoint,
+                                 between, debrief=self.settings.get("debrief"), tips=tips)
+            rec["summary"] = recording.mission_summary(result)
         self._settle(m, result, difficulty)
+        if not result.success and not result.aborted and result.stages and not result.stages[-1].cleared:
+            failed = m.stages[min(len(m.stages) - 1, checkpoint_start(checkpoint) + len(result.stages) - 1)]
+            self._offer_walkthrough(seed, failed, difficulty)
+
+    def _offer_walkthrough(self, seed: int, stage: dict[str, Any], difficulty: str) -> None:
+        """After a failed stage, show the solver clearing the same puzzle, if the player wants."""
+        from cyberheist.systems import training
+        if self.ui.prompt("s = see how the solver clears that stage, ENTER = continue", lambda: "").lower() == "s":
+            training.walkthrough(self.ui, seed, self.cfg, stage, difficulty)
+            self.ui.wait()
+
+    def training_range(self) -> None:
+        """Practise one challenge type: no rewards, no detection failure, no clock."""
+        from cyberheist.systems import training
+        options = [(kind, training.LABELS[kind]) for kind in training.TYPES]
+        menu = Menu("TRAINING RANGE", options, "Pick a challenge to practise. Nothing here is saved or paid.")
+        while True:
+            kind = menu.choose(self.ui)
+            if kind is None:
+                return
+            difficulty = self.settings.get("difficulty")
+            self._drills = getattr(self, "_drills", 0) + 1
+            seed = self.rng.fork(f"training-{self._drills}").seed
+            stage = training.stage(kind, GameRNG(seed).fork("drill"))
+            log = training.drill(self.ui, seed, self.cfg, stage, difficulty)
+            self.ui.info(("Cleared." if log.cleared else "Not cleared.") + " Practice runs aren't saved.")
+            if self.ui.prompt("s = see how the solver clears it, ENTER = back to the range", lambda: "").lower() == "s":
+                training.walkthrough(self.ui, seed, self.cfg, stage, difficulty)
+                self.ui.wait()
 
     def _stage_break(self) -> None:
         raw = self.ui.prompt("stage clear: ENTER to continue, P to pause", lambda: "")
@@ -499,8 +541,11 @@ class Game:
         def between(ctx: MissionContext, n: int) -> None:
             self._stage_break()
 
-        r = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, None, between,
-                        debrief=self.settings.get("debrief"), tips=self._new_kinds())
+        tips = self._new_kinds()
+        with self._recording("daily", seed, difficulty, tips, day=day.isoformat(), keep=not practice) as rec:
+            r = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, None, between,
+                            debrief=self.settings.get("debrief"), tips=tips)
+            rec["summary"] = recording.mission_summary(r)
         if not r.success:
             screens.game_over(self.ui, m, r.reason)
         breakdown = score_run(r, m.par_ticks)
@@ -563,8 +608,12 @@ class Game:
             self.ui.info("Gauntlet postponed.")
             return
         self.player.last_seed = seed
-        r = gauntlet.run_gauntlet(self.ui, seed, self.cfg, difficulty, None if practice else self.inventory,
-                                  debrief=self.settings.get("debrief"), tips=self._new_kinds())
+        tips = self._new_kinds()
+        with self._recording("weekly" if weekly else "gauntlet", seed, difficulty, tips,
+                             no_items=practice) as rec:
+            r = gauntlet.run_gauntlet(self.ui, seed, self.cfg, difficulty, None if practice else self.inventory,
+                                      debrief=self.settings.get("debrief"), tips=tips)
+            rec["summary"] = {"depth": r.depth, "score": r.score, "cashed_out": r.cashed_out}
         xp = int(r.score * self.cfg["gauntlet"]["xp_rate"])
         new_best = leveled = False
         pl, prog = self.player, self.cfg["progression"]
@@ -597,6 +646,30 @@ class Game:
                                         unicode=self.ui.theme.unicode))
         else:
             self.ui.wait()
+
+    @contextlib.contextmanager
+    def _recording(self, kind: str, seed: int, difficulty: str, tips: set[str], mission: Any = None,
+                   day: str = "", keep: bool = True, no_items: bool = False) -> Iterator[dict[str, Any]]:
+        """Record the answers typed during a run, then save them so the run can be replayed."""
+        if kind == "mission" and mission is None:          # a resumed checkpoint can't replay from the start
+            keep = False
+        data: dict[str, Any] = {"kind": kind, "seed": seed, "difficulty": difficulty, "tips": sorted(tips),
+                                "debrief": self.settings.get("debrief"), "theme": self.settings.get("theme"),
+                                "inventory": None if no_items else self.inventory.to_rows(), "day": day,
+                                "mission": recording.mission_data(mission) if mission is not None else None}
+        original = self.ui.io
+        recorder = recording.RecordingIO(original)
+        self.ui.io = recorder
+        try:
+            yield data
+        finally:
+            self.ui.io = original
+        if keep and "summary" in data:
+            data["inputs"] = recorder.inputs
+            try:
+                recording.save(Path(self.save.path).parent / "replays", data)
+            except OSError:
+                self.ui.warn("Couldn't save a recording of this run.")
 
     def _new_kinds(self) -> set[str]:
         """Stage types the player has never cleared, so they get a first-time tip."""

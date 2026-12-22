@@ -39,6 +39,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                          "(default folder: ~/.cyberheist/missions), then check it")
     ap.add_argument("--play-mission", type=Path, metavar="FILE",
                     help="play one mission file on its own, with no rewards or progress")
+    ap.add_argument("--replay", metavar="FILE", type=str,
+                    help="play back a recorded run: a file, or 'last' for the most recent")
+    ap.add_argument("--replay-speed", type=float, default=0.03, metavar="SECONDS",
+                    help="typing speed for --replay, seconds per letter (default 0.03; 0 is instant)")
+    ap.add_argument("--doctor", action="store_true",
+                    help="check Python, the terminal, the save file and mission files, then exit")
     ap.add_argument("--export-save", type=Path, metavar="FILE",
                     help="write your whole profile to a JSON file (to move it to another computer) and exit")
     ap.add_argument("--import-save", type=Path, metavar="FILE",
@@ -124,6 +130,29 @@ def main(argv: list[str] | None = None) -> int:
             Game(ConsoleIO(), args.save_path, seed=args.seed).playtest_file(args.play_mission)
         except (EOFError, KeyboardInterrupt):
             print("\nPlaytest stopped.")
+        return 0
+    if args.doctor:
+        from cyberheist.systems.recording import doctor
+        lines, ok = doctor(args.save_path)
+        print("\n".join(lines))
+        return 0 if ok else 1
+    if args.replay:
+        from cyberheist.systems import recording
+        folder = args.save_path.parent / "replays"
+        path = recording.list_runs(folder)[-1] if args.replay == "last" and recording.list_runs(folder) else (
+            None if args.replay == "last" else Path(args.replay))
+        if path is None:
+            print(f"No recorded runs yet in {folder}. Play a mission, daily or gauntlet run first.")
+            return 1
+        try:
+            recording.replay(path, ConsoleIO(), args.replay_speed)
+        except (ValueError, KeyError, TypeError) as exc:
+            print(f"{path} can't be replayed: {exc}")
+            return 1
+        except (EOFError, KeyboardInterrupt):
+            print("\nReplay stopped.")
+            return 0
+        print("\nReplay finished.")
         return 0
     if args.export_save:
         return export_save(args.save_path, args.export_save)
