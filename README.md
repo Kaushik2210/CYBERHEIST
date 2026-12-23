@@ -76,14 +76,16 @@ Captured from real game runs with `python tools/screenshots.py`.
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
   week pays out. Later runs can still raise your best. Each week has one twist: Heat Wave
   (detection 25% faster, points x1.5), Short Fuse (half the quiet ticks, points x1.25),
-  Cold Snap (cool off twice after each stage) or Hot Start (begin in Overdrive).
+  Cold Snap (cool off twice after each stage) or Hot Start (begin in Overdrive). Reaching
+  depth 10 under a twist unlocks its Survivor achievement; all four unlock All Weathers.
 - **Ghost runs.** Play a daily again and your best recorded run of it races you: after
   each stage you see how far ahead or behind its time you are. To race a friend instead,
   get their run's `.json` from their `~/.cyberheist/replays` folder and start with
   `cyberheist --ghost FILE` (or use "Race a ghost" in the browser). It opens that day's
   daily, as practice if the day has passed. You need the same difficulty.
 - **Challenge stats.** HACKER PROFILE lists clear rate, average ticks, wrong guesses and
-  hints for each challenge type, and points you to the training range for your weak spot.
+  hints for each challenge type and names your weak spot. `t w` in MISSION DATABASE drills
+  it: the first drill is on Easy, a clear steps up a level and a miss steps back down.
 - **Share a run.** The result card shows the run's seed. `g SEED` plays the same stages
   again, or a friend can play them on the same difficulty and game version. A chosen
   seed is practice only: it pays nothing, sets no record and uses no gear.
@@ -129,7 +131,9 @@ brings in a terminal save. On phones there are on-screen keys, and the page has 
 screen-reader mode. Links open a run directly, so they're easy to share:
 [`?seed=46`](https://kaushik2210.github.io/CYBERHEIST/?seed=46) (a gauntlet seed),
 `?daily` (today's daily), `?daily=2026-12-01`, `?weekly` or `?training`. The page also plays
-back recorded runs: drop a `.json` from `~/.cyberheist/replays` on it.
+back recorded runs (drop a `.json` from `~/.cyberheist/replays` on it), playtests a mission
+file you wrote ("Play a mission file", or drop the `.toml`), and beeps on alarms when Sound is
+on in SETTINGS.
 
 To play in a terminal you need Python 3.11 or newer. No other dependencies.
 

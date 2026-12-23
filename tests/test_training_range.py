@@ -139,3 +139,43 @@ def test_practice_hud_hides_the_time_limit():
     ctx.hud()
     line = ctx.ui.io.output[-1]
     assert "T 0 |" in line and "10000" not in line
+
+
+def test_weak_spot_levels_step_up_and_down():
+    from cyberheist.systems.training import next_level
+    assert next_level("easy", True) == "normal" and next_level("normal", True) == "hard"
+    assert next_level("hard", True) == "hard" and next_level("easy", False) == "easy"
+    assert next_level("hard", False) == "normal"
+
+
+def test_weak_spot_drills_need_enough_play_first(tmp_path):
+    from cyberheist.core.game import Game
+    from cyberheist.interface.ui import ScriptedIO
+    io = ScriptedIO(["Neo_01", "3", "t w", "b", "8"], autopilot=True)
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    assert "No weak spot yet" in io.text()
+
+
+def test_weak_spot_drills_start_easy_and_climb(tmp_path, monkeypatch):
+    from cyberheist.core.game import Game
+    from cyberheist.interface.ui import ScriptedIO
+    from cyberheist.systems import training
+    from cyberheist.systems.debrief import StageLog
+    levels = []
+
+    def fake_drill(ui, seed, cfg, stage, difficulty):        # every drill is cleared
+        levels.append(difficulty)
+        return StageLog(stage["type"], "x", cleared=True)
+    monkeypatch.setattr(training, "drill", fake_drill)
+    io = ScriptedIO(["Neo_01", "3", "t w", "", "", "b", "b", "8"])
+    g = Game(io, tmp_path / "save.db", seed=3, missions=[])
+    g.load()
+    g.stats.record_stages([StageLog("cipher", "x", wrong=2)] * 3 + [StageLog("firewall", "x", cleared=True)] * 3)
+    g.persist()
+    g.save.close()
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    out = io.text()
+    assert "WEAK SPOT: CIPHER" in out
+    assert out.index("Level: EASY") < out.index("Level: NORMAL") < out.index("Level: HARD")
+    assert "Session over. Cleared: 1 on EASY, 1 on NORMAL, 1 on HARD." in out
+    assert levels == ["easy", "normal", "hard"]

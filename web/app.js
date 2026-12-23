@@ -205,6 +205,26 @@
   }
   term.onData(handleInput);
 
+  // The game rings the terminal bell on alarms when Sound is on in its SETTINGS. Browsers have
+  // no bell, so play a short, quiet two-tone blip. Audio starts only after a key press or tap.
+  let audio = null;
+  term.onBell(() => {
+    try {
+      audio = audio || new AudioContext();
+      if (audio.state === "suspended") audio.resume();
+      const now = audio.currentTime, gain = audio.createGain(), osc = audio.createOscillator();
+      osc.type = "square";
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(660, now + 0.07);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.06, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(now);
+      osc.stop(now + 0.17);
+    } catch (e) { /* no audio here: stay silent */ }
+  });
+
   // ---- On-screen keys (shown by default on touch screens) ---------------------------------
   const keys = $("keys"), toggleKeys = $("toggle-keys");
   function keysShown() { return !keys.hidden; }
@@ -302,6 +322,19 @@
     const path = uploadPath(file.name);
     start(["--ghost", path], { [path]: got.bytes });
   }
+  // A mission file (.toml, see docs/mission-format.md): played on its own, with nothing saved.
+  const MAX_MISSION = 256 * 1024;
+  async function playMission(file) {
+    if (!file) return;
+    if (!/\.toml$/i.test(file.name)) { showNotice("Mission files end in .toml. See the mission format guide."); return; }
+    if (file.size > MAX_MISSION) { showNotice("That file is too big to be a mission."); return; }
+    showNotice("Playtesting " + file.name + ". Nothing is saved. Restart returns to the game.");
+    const path = uploadPath(file.name);
+    start(["--play-mission", path], { [path]: new Uint8Array(await file.arrayBuffer()) });
+  }
+  const missionInput = $("mission-input");
+  $("mission-file").addEventListener("click", () => missionInput.click());
+  missionInput.addEventListener("change", () => { const f = missionInput.files[0]; missionInput.value = ""; playMission(f); });
   const ghostInput = $("ghost-file");
   $("race-file").addEventListener("click", () => ghostInput.click());
   ghostInput.addEventListener("change", () => { const f = ghostInput.files[0]; ghostInput.value = ""; raceFile(f); });
@@ -318,7 +351,8 @@
   screen.addEventListener("drop", (event) => {
     event.preventDefault();
     screen.classList.remove("dropping");
-    watchFile(event.dataTransfer.files[0]);
+    const file = event.dataTransfer.files[0];
+    if (file && /\.toml$/i.test(file.name)) playMission(file); else watchFile(file);
   });
 
   $("wipe").addEventListener("click", async () => {

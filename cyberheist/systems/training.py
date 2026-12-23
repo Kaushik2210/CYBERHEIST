@@ -40,6 +40,15 @@ EXPLAIN = {
 }
 
 
+LEVELS = ("easy", "normal", "hard")
+
+
+def next_level(level: str, cleared: bool) -> str:
+    """Weak-spot drills step up a difficulty after a clear and down after a miss."""
+    i = LEVELS.index(level) + (1 if cleared else -1)
+    return LEVELS[max(0, min(len(LEVELS) - 1, i))]
+
+
 def stage(kind: str, rng: GameRNG) -> dict[str, Any]:
     """A drill stage of ``kind``, with a random cipher type for cipher drills."""
     params: dict[str, Any] = {}

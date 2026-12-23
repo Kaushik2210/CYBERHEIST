@@ -36,6 +36,9 @@ jobs:
         run: |
           version=$(python -c "import cyberheist; print(cyberheist.__version__)")
           test "v$version" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} but package is $version"; exit 1; }
+      - name: The changelog has notes for this version
+        if: github.ref_type == 'tag'
+        run: python tools/check_changelog.py "${GITHUB_REF_NAME}"
       - name: Build the one-file game and check it runs
         run: |
           python tools/build_pyz.py pyz/cyberheist.pyz

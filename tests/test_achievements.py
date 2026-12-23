@@ -20,7 +20,8 @@ def test_spec_achievements_exist():
         "Digital Phantom", "Black Market Regular", "Zero Day Legend",
         "Deep Diver", "Daily Devotion", "Polymath",          # the spec's seven, then additions
         "Cipher Adept", "Firewall Adept", "Password Adept", "Network Adept", "Escape Adept", "Audit Adept",
-        "Logic Adept", "Circuit Adept"]
+        "Logic Adept", "Circuit Adept",
+        "Heat Wave Survivor", "Short Fuse Survivor", "Cold Snap Survivor", "Hot Start Survivor", "All Weathers"]
 
 
 def test_record_mission_counters():
@@ -102,3 +103,29 @@ def test_runner_counts_solved_stages():
                      {"type": "cipher", "params": {"kind": "hex"}},
                      {"type": "firewall", "params": {}}])
     assert ctx.solved == {"cipher": 2, "firewall": 1}
+
+
+def test_twist_list_matches_the_gauntlet_modifiers():
+    from cyberheist.systems import gauntlet
+    from cyberheist.systems.statistics import TWISTS
+    assert set(TWISTS) == set(gauntlet.MODIFIERS)
+
+
+def test_twist_achievements_unlock_from_weekly_depths():
+    from cyberheist.systems.achievements import AchievementTracker
+    from cyberheist.systems.statistics import TWISTS, Statistics
+    stats, tracker = Statistics(), AchievementTracker()
+    stats.record_gauntlet(12, 100, 50, 0, {}, 0, 0, twist="heat_wave")
+    stats.record_gauntlet(15, 100, 50, 0, {}, 0, 0)               # not a weekly: no twist
+    assert "heat_wave_survivor" in {a.aid for a in tracker.evaluate(stats)}
+    assert "all_weathers" not in tracker.unlocked
+    for twist in TWISTS:
+        stats.record_gauntlet(10, 100, 50, 0, {}, 0, 0, twist=twist)
+    assert "all_weathers" in {a.aid for a in tracker.evaluate(stats)}
+
+
+def test_short_twist_runs_do_not_count():
+    from cyberheist.systems.statistics import Statistics
+    stats = Statistics()
+    stats.record_gauntlet(9, 100, 50, 0, {}, 0, 0, twist="cold_snap")
+    assert stats["twist_cold_snap_depth"] == 9 and stats["twists_weathered"] == 0

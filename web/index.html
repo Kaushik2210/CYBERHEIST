@@ -32,7 +32,7 @@
 
     <section class="screen" aria-label="Game terminal">
       <div id="terminal" tabindex="-1"></div>
-      <p class="drop-hint" aria-hidden="true">Drop a recorded run (.json) to watch it</p>
+      <p class="drop-hint" aria-hidden="true">Drop a recorded run (.json) to watch it, or a mission file (.toml) to play it</p>
     </section>
 
     <div id="keys" class="keys" role="group" aria-label="On-screen keys" hidden>
@@ -55,6 +55,7 @@
       <button type="button" id="watch-last">Watch my last run</button>
       <button type="button" id="watch-file">Watch a recorded run</button>
       <button type="button" id="race-file">Race a ghost</button>
+      <button type="button" id="mission-file">Play a mission file</button>
       <button type="button" id="download">Download save</button>
       <button type="button" id="load">Load a save file</button>
       <button type="button" id="toggle-keys" aria-pressed="false" aria-controls="keys">On-screen keys</button>
@@ -63,6 +64,7 @@
       <input type="file" id="save-file" accept=".db,application/vnd.sqlite3,application/x-sqlite3" hidden>
       <input type="file" id="run-file" accept=".json,application/json" hidden>
       <input type="file" id="ghost-file" accept=".json,application/json" hidden>
+      <input type="file" id="mission-input" accept=".toml,application/toml,text/plain" hidden>
     </div>
     <p id="notice" class="notice" role="status" hidden></p>
 
@@ -77,6 +79,10 @@
         <li>Every run is recorded. "Watch my last run" plays yours back; "Watch a recorded run" opens a
           <code>.json</code> file from <code>~/.cyberheist/replays</code> (or drop one on the terminal).
           "Race a ghost" takes a friend's recorded daily and plays that daily against their stage times.</li>
+        <li>"Play a mission file" playtests a <code>.toml</code> mission you wrote, with nothing saved. The
+          <a href="https://github.com/Kaushik2210/CYBERHEIST/blob/main/docs/mission-format.md">mission format guide</a>
+          shows how to write one.</li>
+        <li>Turn on Sound in the game's SETTINGS to hear a blip when an alarm goes off.</li>
         <li>Links open a run directly: <code>?seed=46</code> for a gauntlet seed, <code>?daily</code> for today's
           daily, <code>?daily=2026-12-01</code> for a past one, <code>?weekly</code>, or <code>?training</code>.</li>
         <li>Once it has loaded, the page works offline and can be installed as an app from the browser menu.</li>

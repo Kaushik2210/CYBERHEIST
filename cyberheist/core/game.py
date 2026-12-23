@@ -289,8 +289,11 @@ class Game:
         if raw.lower() in ("b", "back", ""):
             return "back"
         verb, _, arg = raw.lower().partition(" ")
-        if verb == "t" and not arg:
-            self.training_range()
+        if verb == "t" and arg.strip() in ("", "w"):
+            if arg.strip() == "w":
+                self.weak_spot_drills()
+            else:
+                self.training_range()
             return "again"
         if verb == "d":
             if not arg:
@@ -323,6 +326,7 @@ class Game:
             self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
             self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
             self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
+            self.ui.info("t w: drill your weak spot, starting easy and getting harder as you clear.")
             return "again"
         m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
         if m is None:
@@ -412,7 +416,11 @@ class Game:
                 s.set(key, not s.get(key))
             self.ui = self._build_ui()
             self.persist()
-            self.ui.ok("Setting saved.")
+            if key == "sound" and s.get("sound"):
+                self.ui.alert()                         # a sample of the alarm sound
+                self.ui.ok("Setting saved. That was the alarm sound.")
+            else:
+                self.ui.ok("Setting saved.")
 
     def exit(self) -> None:
         """Save and leave."""
@@ -473,6 +481,41 @@ class Game:
             if self.ui.prompt("s = see how the solver clears it, ENTER = back to the range", lambda: "").lower() == "s":
                 training.walkthrough(self.ui, seed, self.cfg, stage, difficulty)
                 self.ui.wait()
+
+    def weak_spot_drills(self) -> None:
+        """Drills of the challenge the stats call the weak spot, easy first and harder after each clear."""
+        from cyberheist.systems import training
+        from cyberheist.systems.statistics import KIND_NAMES, WEAK_MIN_TRIES
+        kind = self.stats.weak_kind()
+        if kind is None:
+            self.ui.info(f"No weak spot yet: each challenge type needs {WEAK_MIN_TRIES} tries in missions, "
+                         "dailies or gauntlet runs first. The training range ('t') is open meanwhile.")
+            return
+        self.ui.box(f"WEAK SPOT: {KIND_NAMES[kind].upper()}",
+                    [(self.stats.weak_spot() or "").split(" Drill it")[0], "",
+                     "Drills start on EASY. A clear steps up a level and a miss steps back down.",
+                     "Nothing here is saved or paid."], role="info")
+        level, cleared_on = "easy", {lvl: 0 for lvl in training.LEVELS}
+        while True:
+            self._drills = getattr(self, "_drills", 0) + 1
+            seed = self.rng.fork(f"training-{self._drills}").seed
+            stage = training.stage(kind, GameRNG(seed).fork("drill"))
+            self.ui.info(f"Level: {level.upper()}")
+            log = training.drill(self.ui, seed, self.cfg, stage, level)
+            if log.cleared:
+                cleared_on[level] += 1
+            new = training.next_level(level, log.cleared)
+            self.ui.info(("Cleared. " if log.cleared else "Not cleared. ")
+                         + (f"Next drill: {new.upper()}." if new != level else f"Staying on {level.upper()}."))
+            raw = self.ui.prompt("ENTER = next drill, s = see the solver, b = back", lambda: "b").lower()
+            if raw == "s":
+                training.walkthrough(self.ui, seed, self.cfg, stage, level)
+                raw = self.ui.prompt("ENTER = next drill, b = back", lambda: "b").lower()
+            if raw in ("b", "back"):
+                done = ", ".join(f"{n} on {lvl.upper()}" for lvl, n in cleared_on.items() if n)
+                self.ui.ok(f"Session over. Cleared: {done}." if done else "Session over.")
+                return
+            level = new
 
     def _stage_break(self) -> None:
         raw = self.ui.prompt("stage clear: ENTER to continue, P to pause", lambda: "")
@@ -708,7 +751,7 @@ class Game:
             pl.play_ticks += r.ticks
             self.stats.record_stages(r.stages)
             self.stats.record_gauntlet(r.depth, r.ticks, r.peak, r.wrong, r.solved, len(r.items_used),
-                                       r.credits if paid else 0)
+                                       r.credits if paid else 0, twist=modifier)
         self.ui.alert()
         screens.gauntlet_result(self.ui, r, seed, xp, practice, new_best, paid=paid, weekly=weekly)
         if leveled:

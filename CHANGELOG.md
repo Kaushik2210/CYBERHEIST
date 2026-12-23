@@ -6,6 +6,17 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Weak-spot drills:** `t w` in MISSION DATABASE drills the challenge you do worst at,
+  starting on Easy, stepping up a level after each clear and back down after a miss.
+- **Weekly twist achievements:** reach depth 10 in a Heat Wave, Short Fuse, Cold Snap or
+  Hot Start week for its Survivor achievement, and under all four for All Weathers.
+- The browser version plays a short beep on alarms when Sound is on in SETTINGS, and turning
+  Sound on now plays the alarm once so you know what to listen for.
+- "Play a mission file" in the browser playtests a `.toml` mission (or drop one on the
+  terminal).
+- A release now stops if CHANGELOG.md has no dated, filled-in section for its version.
+
 ## [0.8.1] - 2026-12-23
 
 ### Added

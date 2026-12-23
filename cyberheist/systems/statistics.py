@@ -22,6 +22,10 @@ KIND_NAMES = {"cipher": "Cipher", "firewall": "Firewall", "password": "Password"
               "escape": "Escape", "audit": "Log audit", "logic": "Logic lock", "circuit": "Circuit"}
 KIND_FIELDS = ("tried", "cleared", "ticks", "wrong", "hints")
 KIND_KEYS = tuple(f"kind_{k}_{f}" for k in STAGE_KEYS for f in KIND_FIELDS)
+# The weekly gauntlet's twists (gauntlet.MODIFIERS; a test keeps the two in step).
+TWISTS = {"heat_wave": "Heat Wave", "short_fuse": "Short Fuse", "cold_snap": "Cold Snap", "hot_start": "Hot Start"}
+TWIST_KEYS = tuple(f"twist_{t}_depth" for t in TWISTS)
+TWIST_GOAL = 10             # the depth a twist achievement asks for
 WEAK_MIN_TRIES = 3          # a challenge needs this many attempts before it can be called a weak spot
 
 
@@ -30,12 +34,14 @@ class Statistics:
 
     def __init__(self, rows: Mapping[str, float] | None = None) -> None:
         """Start from saved rows; unknown keys are ignored, missing ones start at zero."""
-        self.values: dict[str, float] = {k: 0.0 for k in KEYS + KIND_KEYS}
+        self.values: dict[str, float] = {k: 0.0 for k in KEYS + KIND_KEYS + TWIST_KEYS}
         for k, v in (rows or {}).items():
             if k in self.values:
                 self.values[k] = max(0.0, float(v))
 
     def __getitem__(self, key: str) -> float:
+        if key == "twists_weathered":
+            return float(sum(1 for k in TWIST_KEYS if self.values[k] >= TWIST_GOAL))
         if key == "challenge_types_cleared":
             return float(sum(1 for k in STAGE_KEYS.values() if self.values[k] > 0))
         return self.values[key]
@@ -91,7 +97,8 @@ class Statistics:
         return int(v["daily_streak"]) if day.toordinal() - v["last_daily_day"] in (0, 1) else 0
 
     def record_gauntlet(self, depth: int, ticks: float, peak_detection: float, wrong_guesses: int,
-                        solved: Mapping[str, int], items_used: int, credits_earned: int) -> None:
+                        solved: Mapping[str, int], items_used: int, credits_earned: int,
+                        twist: str | None = None) -> None:
         """Fold in one gauntlet run.
 
         Nearly every run ends in capture, so it never counts as a mission won or lost:
@@ -100,6 +107,9 @@ class Statistics:
         v = self.values
         v["gauntlet_runs"] += 1
         v["gauntlet_best_depth"] = max(v["gauntlet_best_depth"], depth)
+        if twist in TWISTS:
+            key = f"twist_{twist}_depth"
+            v[key] = max(v[key], depth)
         v["ticks_total"] += ticks
         v["wrong_guesses"] += wrong_guesses
         v["items_used"] += items_used
@@ -139,8 +149,12 @@ class Statistics:
                          f"{v[key + 'wrong'] / tried:.1f}", f"{v[key + 'hints'] / tried:.1f}"))
         return rows
 
-    def weak_spot(self) -> str | None:
-        """Advice about the challenge that goes worst, or None until there's enough play to say."""
+    def weak_kind(self) -> str | None:
+        """The challenge type that goes worst (lowest clear rate, then most wrong guesses), or None."""
+        found = self._weakest()
+        return found[1] if found else None
+
+    def _weakest(self) -> tuple[tuple[float, float], str, str] | None:
         v, worst = self.values, None
         for kind, name in KIND_NAMES.items():
             key = f"kind_{kind}_"
@@ -150,11 +164,16 @@ class Statistics:
             rank = (v[key + "cleared"] / tried, -v[key + "wrong"] / tried)
             if worst is None or rank < worst[0]:
                 worst = (rank, kind, name)
-        if worst is None:
+        return worst
+
+    def weak_spot(self) -> str | None:
+        """Advice about the challenge that goes worst, or None until there's enough play to say."""
+        found = self._weakest()
+        if found is None:
             return None
-        (rate, neg_wrong), kind, name = worst
+        (rate, neg_wrong), _, name = found
         return (f"Weak spot: {name}. You clear {100 * rate:.0f}% of them with {-neg_wrong:.1f} wrong guesses "
-                f"a try. Drill it on the training range ('t' in the mission database).")
+                f"a try. Drill it with 't w' in the mission database.")
 
     def dashboard_rows(self) -> list[tuple[str, str]]:
         """Label/value pairs for the statistics screen."""
