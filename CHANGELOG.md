@@ -6,6 +6,8 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 - **Ghost runs:** replaying a daily you've played shows your best run's time after each stage.
 - **Weekly twists:** each weekly gauntlet has one modifier (Heat Wave, Short Fuse, Cold Snap
@@ -206,7 +208,8 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
-[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.7.0
 [0.6.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.0
