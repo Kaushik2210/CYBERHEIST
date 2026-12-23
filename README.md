@@ -78,7 +78,10 @@ Captured from real game runs with `python tools/screenshots.py`.
   (detection 25% faster, points x1.5), Short Fuse (half the quiet ticks, points x1.25),
   Cold Snap (cool off twice after each stage) or Hot Start (begin in Overdrive).
 - **Ghost runs.** Play a daily again and your best recorded run of it races you: after
-  each stage you see how far ahead or behind its time you are.
+  each stage you see how far ahead or behind its time you are. To race a friend instead,
+  get their run's `.json` from their `~/.cyberheist/replays` folder and start with
+  `cyberheist --ghost FILE` (or use "Race a ghost" in the browser). It opens that day's
+  daily, as practice if the day has passed. You need the same difficulty.
 - **Challenge stats.** HACKER PROFILE lists clear rate, average ticks, wrong guesses and
   hints for each challenge type, and points you to the training range for your weak spot.
 - **Share a run.** The result card shows the run's seed. `g SEED` plays the same stages
@@ -175,7 +178,8 @@ ships as Python.)
 brew install Kaushik2210/cyberheist/cyberheist
 ```
 
-Each release also attaches the formula, `cyberheist.rb`.
+Each release also attaches the formula, `cyberheist.rb`, after a macOS CI job has installed
+and tested it.
 
 To install the latest code from GitHub instead of PyPI:
 
@@ -232,6 +236,7 @@ python -m cyberheist
 | `--check-missions [DIR]` | Check every mission file and playtest each with the autopilot. |
 | `--replay last` / `--replay FILE` | Play back a recorded run. `--replay-speed 0` shows it instantly (default 0.03 s a letter). |
 | `--start COMMAND` | Run a MISSION DATABASE command right after boot: `g 46` (a gauntlet seed), `d`, `d 2026-12-01`, `w` or `t`. |
+| `--ghost FILE` | Race someone's recorded daily: opens that day's daily and compares your time after each stage. |
 | `--screen-reader` | Screen-reader mode for this session only, without changing your settings. |
 | `--doctor` | Check Python, the terminal, colour, Unicode, the save file and mission files, changing nothing. Paste its output into bug reports. |
 

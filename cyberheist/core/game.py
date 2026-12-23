@@ -60,14 +60,17 @@ class Game:
                  missions: list[Mission] | None = None, cfg: dict[str, Any] | None = None,
                  clock: Callable[[], float] = time.monotonic,
                  today: Callable[[], dt.date] = dt.date.today, start: str = "",
-                 screen_reader: bool = False) -> None:
+                 screen_reader: bool = False, ghost: Path | str | None = None) -> None:
         """Create the game. Nothing touches disk until :meth:`run` or :meth:`load`.
 
         ``start`` is a MISSION DATABASE command to run right after boot (e.g. "g 46" or "d");
-        ``screen_reader`` turns on screen-reader mode for this session only.
+        ``screen_reader`` turns on screen-reader mode for this session only;
+        ``ghost`` is someone's recorded daily to race (it opens that daily after boot).
         """
         self.io = io
         self.start = start
+        self.ghost_path = Path(ghost) if ghost else None
+        self.ghost_run: dict[str, Any] | None = None
         self.force_screen_reader = screen_reader
         self.today = today
         self.cfg = cfg or load_config()
@@ -142,6 +145,8 @@ class Game:
                 self.register()
             else:
                 self.ui.ok(f"Welcome back, {self.player.alias}.")
+            if self.ghost_path:
+                self._load_ghost()
             if self.start:
                 self._guarded(lambda: self._start_command(self.start))
             while self.running:
@@ -154,6 +159,28 @@ class Game:
             self.ui.ok("Saved. Disconnecting.")
         finally:
             self.save.close()
+
+    def _load_ghost(self) -> None:
+        """Load the --ghost recording and open its daily, unless --start already chose something."""
+        assert self.ghost_path is not None
+        data, problem = recording.load_ghost(self.ghost_path)
+        if data is None:
+            self.ui.warn(f"No ghost to race: {problem}")
+            return
+        difficulty = self.settings.get("difficulty")
+        if data["difficulty"] != difficulty:
+            self.ui.warn(f"That ghost ran the daily on {data['difficulty'].upper()}; you're on {difficulty.upper()}. "
+                         f"Change the difficulty in SETTINGS to race it.")
+            return
+        day = dt.date.fromisoformat(data["day"])
+        if day > self.today():
+            self.ui.warn(f"That ghost is from {data['day']}, which hasn't happened yet here.")
+            return
+        self.ghost_run = data
+        self.ui.ok(f"Ghost loaded from {self.ghost_path.name}: the daily from {data['day']}, "
+                   f"scored {data['score']:,}.")
+        if not self.start:
+            self.start = "d" if day == self.today() else f"d {data['day']}"
 
     def _start_command(self, raw: str) -> None:
         """Run the --start command; if it doesn't start anything, open the database to explain why."""
@@ -558,10 +585,15 @@ class Game:
             self.ui.info("Daily run postponed.")
             return
         self.player.last_seed = seed
-        ghost = recording.best_daily(self._replay_folder(), day.isoformat(), difficulty)
-        if ghost:
-            self.ui.info(f"Ghost loaded: your best run of this daily scored {ghost['score']:,}. "
-                         "You'll see how you compare after each stage.")
+        if self.ghost_run and self.ghost_run["day"] == day.isoformat() and self.ghost_run["difficulty"] == difficulty:
+            ghost, whose = self.ghost_run, "the ghost"
+            self.ui.info(f"Racing the ghost from {self.ghost_path.name if self.ghost_path else 'a file'}: "
+                         f"it scored {ghost['score']:,}. You'll see how you compare after each stage.")
+        else:
+            ghost, whose = recording.best_daily(self._replay_folder(), day.isoformat(), difficulty), "your best run"
+            if ghost:
+                self.ui.info(f"Ghost loaded: your best run of this daily scored {ghost['score']:,}. "
+                             "You'll see how you compare after each stage.")
         splits: list[float] = []
 
         def between(ctx: MissionContext, n: int) -> None:
@@ -569,7 +601,7 @@ class Game:
             if ghost and n < len(ghost["splits"]):
                 g = ghost["splits"][n]
                 gap = ctx.ticks - g
-                self.ui.info(f"Ghost: your best run finished stage {n + 1} at T {g:.0f}. You're at T "
+                self.ui.info(f"Ghost: {whose} finished stage {n + 1} at T {g:.0f}. You're at T "
                              f"{ctx.ticks:.0f}, " + (f"{-gap:.0f} ahead." if gap < 0 else
                                                      f"{gap:.0f} behind." if gap > 0 else "level."))
             self._stage_break()
@@ -580,6 +612,7 @@ class Game:
                             debrief=self.settings.get("debrief"), tips=tips)
             rec["summary"] = recording.mission_summary(r)
             rec["splits"] = splits + [round(r.ticks, 3)] if r.success else splits
+            rec["daily_version"] = DAILY_VERSION
             rec["score"] = score_run(r, m.par_ticks).total
         if not r.success:
             screens.game_over(self.ui, m, r.reason)

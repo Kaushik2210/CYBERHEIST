@@ -6,6 +6,14 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Race a friend's ghost:** `--ghost FILE` (or "Race a ghost" in the browser) opens the daily
+  from someone's recorded run and compares your time after each stage.
+- Daily recordings now note their puzzle version, so ghosts work across game updates that
+  don't change the daily.
+- The release installs and tests the Homebrew formula on macOS before publishing anything.
+- The live-site check also reloads the page offline and opens it at phone size.
+
 ## [0.8.0] - 2026-12-23
 
 ### Added

@@ -82,6 +82,44 @@ def list_runs(folder: Path) -> list[Path]:
     return sorted(folder.glob("run-*.json")) if folder.is_dir() else []
 
 
+def _same_daily(data: dict[str, Any]) -> bool:
+    """Whether a recorded daily has the same puzzles as this game's dailies.
+
+    Newer recordings say which daily puzzle version they used; older ones only say the game version.
+    """
+    from cyberheist.systems.daily import DAILY_VERSION
+    if "daily_version" in data:
+        return data["daily_version"] == DAILY_VERSION
+    return data.get("game") == __version__
+
+
+def is_ghost(data: Any) -> bool:
+    """Whether ``data`` is a finished daily recording with the stage times a ghost needs."""
+    return (isinstance(data, dict) and data.get("format") == FORMAT and data.get("kind") == "daily"
+            and isinstance(data.get("day"), str) and isinstance(data.get("difficulty"), str)
+            and isinstance(data.get("splits"), list) and isinstance(data.get("score"), int)
+            and all(isinstance(t, (int, float)) for t in data["splits"]) and _same_daily(data))
+
+
+def load_ghost(path: Path) -> tuple[dict[str, Any] | None, str]:
+    """Read someone's recorded daily to race. Returns (recording, "") or (None, why it can't be used)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return None, f"{Path(path).name} can't be read ({exc.__class__.__name__})."
+    if not isinstance(data, dict) or data.get("format") != FORMAT:
+        return None, f"{Path(path).name} isn't a CYBERHEIST recording."
+    if data.get("kind") != "daily":
+        return None, f"{Path(path).name} is a {data.get('kind', 'unknown')} run. Only daily runs can be raced."
+    if not isinstance(data.get("splits"), list) or not isinstance(data.get("score"), int):
+        return None, f"{Path(path).name} was recorded by an older version without stage times, so it can't be raced."
+    if not _same_daily(data):
+        return None, f"{Path(path).name} was recorded with different daily puzzles (game {data.get('game')})."
+    if not is_ghost(data):
+        return None, f"{Path(path).name} is damaged."
+    return data, ""
+
+
 def best_daily(folder: Path, day: str, difficulty: str) -> dict[str, Any] | None:
     """The highest-scoring recorded daily for ``day`` and ``difficulty``, for the ghost. None if there's none."""
     best = None
@@ -90,9 +128,7 @@ def best_daily(folder: Path, day: str, difficulty: str) -> dict[str, Any] | None
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if (isinstance(data, dict) and data.get("kind") == "daily" and data.get("day") == day
-                and data.get("difficulty") == difficulty and data.get("game") == __version__
-                and isinstance(data.get("splits"), list) and isinstance(data.get("score"), int)
+        if (is_ghost(data) and data["day"] == day and data["difficulty"] == difficulty
                 and (best is None or data["score"] > best["score"])):
             best = data
     return best

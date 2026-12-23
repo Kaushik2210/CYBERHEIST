@@ -60,8 +60,11 @@ jobs:
           name: pyz
           path: pyz/
 
+  homebrew:
+    uses: ./.github/workflows/homebrew.yml
+
   publish:
-    needs: build
+    needs: [build, homebrew]
     runs-on: ubuntu-latest
     environment:
       name: ${{ github.ref_type == 'tag' && 'pypi' || 'testpypi' }}

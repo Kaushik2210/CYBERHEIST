@@ -4,7 +4,11 @@
 (() => {
   const COLS = 80, ROWS = 30, MAX_LINE = 4096;
   const MAX_SAVE = 50 * 1024 * 1024, MAX_RUN = 5 * 1024 * 1024;
-  const UPLOAD = "/home/pyodide/upload/run.json";
+  const UPLOAD_DIR = "/home/pyodide/upload/";
+  // Where an uploaded file goes in the game's file system: its own name, made safe.
+  function uploadPath(name) {
+    return UPLOAD_DIR + ((name || "").replace(/[^\w.-]/g, "_").replace(/^\.+/, "").slice(-80) || "run.json");
+  }
   const $ = (id) => document.getElementById(id);
   const statusBox = $("status"), statusText = $("status-text"), notice = $("notice");
   const encoder = new TextEncoder();
@@ -270,19 +274,37 @@
     showNotice("Playing back your last run. Restart returns to the game.");
     start(["--replay", "last"]);
   });
-  async function watchFile(file) {
-    if (!file) return;
-    if (file.size > MAX_RUN) { showNotice("That file is too big to be a recorded run."); return; }
+  // Read a recorded run the player chose; null (with a notice) if it isn't one.
+  async function readRun(file) {
+    if (!file) return null;
+    if (file.size > MAX_RUN) { showNotice("That file is too big to be a recorded run."); return null; }
     const text = await file.text();
     let run = null;
     try { run = JSON.parse(text); } catch (_) { /* reported below */ }
     if (!run || !Array.isArray(run.inputs) || !run.kind) {
       showNotice("That isn't a CYBERHEIST recording. Recorded runs are the .json files in ~/.cyberheist/replays.");
-      return;
+      return null;
     }
-    showNotice("Playing back " + file.name + ". Restart returns to the game.");
-    start(["--replay", UPLOAD], { [UPLOAD]: encoder.encode(text) });
+    return { run, bytes: encoder.encode(text) };
   }
+  async function watchFile(file) {
+    const got = await readRun(file);
+    if (!got) return;
+    showNotice("Playing back " + file.name + ". Restart returns to the game.");
+    const path = uploadPath(file.name);
+    start(["--replay", path], { [path]: got.bytes });
+  }
+  async function raceFile(file) {
+    const got = await readRun(file);
+    if (!got) return;
+    if (got.run.kind !== "daily") { showNotice("Only daily runs can be raced. That one is a " + got.run.kind + " run."); return; }
+    showNotice("Racing " + file.name + ". The game explains if it can't be raced.");
+    const path = uploadPath(file.name);
+    start(["--ghost", path], { [path]: got.bytes });
+  }
+  const ghostInput = $("ghost-file");
+  $("race-file").addEventListener("click", () => ghostInput.click());
+  ghostInput.addEventListener("change", () => { const f = ghostInput.files[0]; ghostInput.value = ""; raceFile(f); });
   const runInput = $("run-file");
   $("watch-file").addEventListener("click", () => runInput.click());
   runInput.addEventListener("change", () => { const f = runInput.files[0]; runInput.value = ""; watchFile(f); });

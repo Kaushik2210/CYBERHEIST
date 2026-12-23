@@ -1,0 +1,49 @@
+name: homebrew
+
+# Installs the Homebrew formula on macOS from a freshly built sdist, then runs `brew test` and
+# `brew style`. The release calls this before publishing, so a broken formula stops the release.
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/homebrew_formula.py", ".github/workflows/homebrew.yml"]
+  pull_request:
+    paths: ["tools/homebrew_formula.py", ".github/workflows/homebrew.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  formula:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Build the sdist and its formula
+        run: |
+          pip install build
+          python -m build --sdist
+          version=$(python -c "import cyberheist; print(cyberheist.__version__)")
+          sdist=$(ls dist/cyberheist-*.tar.gz)
+          python tools/homebrew_formula.py "$version" "$sdist" cyberheist.rb
+          # Install from this build rather than PyPI, which may not have this version yet.
+          sed -i '' "s|^  url \".*\"|  url \"file://$PWD/$sdist\"|" cyberheist.rb
+          cat cyberheist.rb
+      - name: Install it from a local tap
+        run: |
+          brew tap-new --no-git local/cyberheist
+          cp cyberheist.rb "$(brew --repository local/cyberheist)/Formula/cyberheist.rb"
+          brew install --build-from-source local/cyberheist/cyberheist
+      - name: brew test and style
+        run: |
+          brew test local/cyberheist/cyberheist
+          brew style local/cyberheist/cyberheist
+          cyberheist --version
