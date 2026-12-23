@@ -1,5 +1,7 @@
 # CYBERHEIST: THE TERMINAL BREAK-IN
 
+[![Play in your browser](https://img.shields.io/badge/play-in%20your%20browser-39e27a?style=for-the-badge)](https://kaushik2210.github.io/CYBERHEIST/)
+
 [![tests](https://github.com/Kaushik2210/CYBERHEIST/actions/workflows/tests.yml/badge.svg)](https://github.com/Kaushik2210/CYBERHEIST/actions/workflows/tests.yml)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 ![No dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
@@ -65,13 +67,20 @@ Captured from real game runs with `python tools/screenshots.py`.
   on the board, like `DMP3 KEY1`. About one break in four offers **Overdrive**: double
   points for three depths, but detection rises 50% faster meanwhile.
 - **Share cards.** After a daily or weekly run, a spoiler-free card shows how far you got,
-  not how. Press `c` to copy it with your system's clipboard tool. Nothing goes online.
+  not how, plus a link that opens the same run in the browser version. Press `c` to copy
+  it with your system's clipboard tool. Nothing goes online.
 - **Past dailies and streaks.** `d 2026-12-01` replays that day's daily as practice.
   Clearing the daily on consecutive days builds a streak. Seven days in a row unlocks
   Daily Devotion.
 - **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
-  week pays out. Later runs can still raise your best.
+  week pays out. Later runs can still raise your best. Each week has one twist: Heat Wave
+  (detection 25% faster, points x1.5), Short Fuse (half the quiet ticks, points x1.25),
+  Cold Snap (cool off twice after each stage) or Hot Start (begin in Overdrive).
+- **Ghost runs.** Play a daily again and your best recorded run of it races you: after
+  each stage you see how far ahead or behind its time you are.
+- **Challenge stats.** HACKER PROFILE lists clear rate, average ticks, wrong guesses and
+  hints for each challenge type, and points you to the training range for your weak spot.
 - **Share a run.** The result card shows the run's seed. `g SEED` plays the same stages
   again, or a friend can play them on the same difficulty and game version. A chosen
   seed is practice only: it pays nothing, sets no record and uses no gear.
@@ -111,7 +120,13 @@ Captured from real game runs with `python tools/screenshots.py`.
 
 **No install at all:** [play in your browser](https://kaushik2210.github.io/CYBERHEIST/).
 It runs the real game with [Pyodide](https://pyodide.org/) in the page. The first load
-downloads about 12 MB; progress is saved in that browser only.
+downloads about 12 MB; after that it starts from a saved copy and works offline, and the
+browser can install it as an app. Progress is saved in that browser only; "Load a save file"
+brings in a terminal save. On phones there are on-screen keys, and the page has a
+screen-reader mode. Links open a run directly, so they're easy to share:
+[`?seed=46`](https://kaushik2210.github.io/CYBERHEIST/?seed=46) (a gauntlet seed),
+`?daily` (today's daily), `?daily=2026-12-01`, `?weekly` or `?training`. The page also plays
+back recorded runs: drop a `.json` from `~/.cyberheist/replays` on it.
 
 To play in a terminal you need Python 3.11 or newer. No other dependencies.
 
@@ -153,6 +168,14 @@ scoop install https://github.com/Kaushik2210/CYBERHEIST/releases/latest/download
 
 (There's no winget package: winget needs a Windows installer or executable, and the game
 ships as Python.)
+
+**macOS or Linux with [Homebrew](https://brew.sh/):**
+
+```bash
+brew install Kaushik2210/cyberheist/cyberheist
+```
+
+Each release also attaches the formula, `cyberheist.rb`.
 
 To install the latest code from GitHub instead of PyPI:
 
@@ -208,6 +231,8 @@ python -m cyberheist
 | `--play-mission FILE` | Play one mission file on its own, with no rewards or progress. |
 | `--check-missions [DIR]` | Check every mission file and playtest each with the autopilot. |
 | `--replay last` / `--replay FILE` | Play back a recorded run. `--replay-speed 0` shows it instantly (default 0.03 s a letter). |
+| `--start COMMAND` | Run a MISSION DATABASE command right after boot: `g 46` (a gauntlet seed), `d`, `d 2026-12-01`, `w` or `t`. |
+| `--screen-reader` | Screen-reader mode for this session only, without changing your settings. |
 | `--doctor` | Check Python, the terminal, colour, Unicode, the save file and mission files, changing nothing. Paste its output into bug reports. |
 
 When a game update changes the save format, the old file is copied to

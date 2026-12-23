@@ -61,6 +61,14 @@ def profile(ui: UI, player: Any, cfg: dict[str, Any], inventory: Any) -> None:
 def statistics(ui: UI, stats: Any) -> None:
     """Statistics dashboard."""
     ui.box("STATISTICS", [f"{label:<32} {value}" for label, value in stats.dashboard_rows()])
+    rows = stats.challenge_rows()
+    if rows:
+        ui.table(["CHALLENGE", "TRIED", "CLEARED", "AVG TICKS", "WRONG/TRY", "HINTS/TRY"], rows)
+        tip = stats.weak_spot()
+        if tip:
+            ui.info(tip)
+    else:
+        ui.info("Challenge stats appear here once you've played a mission, daily or gauntlet run.")
 
 
 def achievements(ui: UI, tracker: Any, stats: Any) -> None:

@@ -82,6 +82,22 @@ def list_runs(folder: Path) -> list[Path]:
     return sorted(folder.glob("run-*.json")) if folder.is_dir() else []
 
 
+def best_daily(folder: Path, day: str, difficulty: str) -> dict[str, Any] | None:
+    """The highest-scoring recorded daily for ``day`` and ``difficulty``, for the ghost. None if there's none."""
+    best = None
+    for path in list_runs(folder):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (isinstance(data, dict) and data.get("kind") == "daily" and data.get("day") == day
+                and data.get("difficulty") == difficulty and data.get("game") == __version__
+                and isinstance(data.get("splits"), list) and isinstance(data.get("score"), int)
+                and (best is None or data["score"] > best["score"])):
+            best = data
+    return best
+
+
 def _stage_break(ui: UI) -> None:
     """The same prompts as the game's stage break, so recorded answers stay in step."""
     if ui.prompt("stage clear: ENTER to continue, P to pause", lambda: "").lower() == "p":
@@ -112,7 +128,8 @@ def replay(path: Path, io: Any, speed: float = 0.0) -> dict[str, Any]:
     if data["kind"] in ("gauntlet", "weekly"):
         run = gauntlet.run_gauntlet(ui, data["seed"], cfg, data["difficulty"],
                                     inventory if data.get("inventory") is not None else None,
-                                    debrief=data.get("debrief", True), tips=tips)
+                                    debrief=data.get("debrief", True), tips=tips,
+                                    modifier=data.get("modifier"))
         return {"depth": run.depth, "score": run.score, "cashed_out": run.cashed_out}
     mission = (daily.build_daily(dt.date.fromisoformat(data["day"])) if data["kind"] == "daily"
                else Mission(**data["mission"]))

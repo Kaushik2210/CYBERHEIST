@@ -59,9 +59,16 @@ class Game:
     def __init__(self, io: ConsoleIO | ScriptedIO, save_path: Path | str, seed: int | None = None,
                  missions: list[Mission] | None = None, cfg: dict[str, Any] | None = None,
                  clock: Callable[[], float] = time.monotonic,
-                 today: Callable[[], dt.date] = dt.date.today) -> None:
-        """Create the game. Nothing touches disk until :meth:`run` or :meth:`load`."""
+                 today: Callable[[], dt.date] = dt.date.today, start: str = "",
+                 screen_reader: bool = False) -> None:
+        """Create the game. Nothing touches disk until :meth:`run` or :meth:`load`.
+
+        ``start`` is a MISSION DATABASE command to run right after boot (e.g. "g 46" or "d");
+        ``screen_reader`` turns on screen-reader mode for this session only.
+        """
         self.io = io
+        self.start = start
+        self.force_screen_reader = screen_reader
         self.today = today
         self.cfg = cfg or load_config()
         self.rng = GameRNG(seed)
@@ -82,7 +89,7 @@ class Game:
     # -- state & persistence ---------------------------------------------------------
     def _build_ui(self) -> UI:
         s = self.settings
-        sr = s.get("screen_reader")
+        sr = s.get("screen_reader") or getattr(self, "force_screen_reader", False)
         theme = Theme(s.get("theme"), color=False, unicode=False) if sr else Theme(s.get("theme"))
         return UI(self.io, theme, typewriter=s.get("typewriter") and not sr, speed=s.get("animation_speed"),
                   animations=s.get("animations") and not sr, sound=s.get("sound"), plain=sr)
@@ -135,6 +142,8 @@ class Game:
                 self.register()
             else:
                 self.ui.ok(f"Welcome back, {self.player.alias}.")
+            if self.start:
+                self._guarded(lambda: self._start_command(self.start))
             while self.running:
                 self._guarded(self.main_menu)
         except (KeyboardInterrupt, EOFError) as exc:
@@ -145,6 +154,11 @@ class Game:
             self.ui.ok("Saved. Disconnecting.")
         finally:
             self.save.close()
+
+    def _start_command(self, raw: str) -> None:
+        """Run the --start command; if it doesn't start anything, open the database to explain why."""
+        if self.database_command(raw) == "again":
+            self.mission_database()
 
     def _guarded(self, fn: Callable[[], None]) -> None:
         """Run one menu action; any unexpected error is reported, saved past, and the loop continues."""
@@ -240,52 +254,58 @@ class Game:
             self.ui.info(f"Weekly gauntlet {gauntlet.week_code(day)}: "
                          + (f"your best {week['best']:,} (depth {week['depth']})." if week else "not played yet."))
             raw = self.ui.prompt("mission #, d = daily, g = gauntlet, w = weekly, t = training, b = back")
-            if raw.lower() in ("b", "back", ""):
+            if self.database_command(raw) != "again":
                 return
-            verb, _, arg = raw.lower().partition(" ")
-            if verb == "t" and not arg:
-                self.training_range()
-                continue
-            if verb == "d":
-                if not arg:
-                    self.play_daily()
-                    return
-                try:
-                    day = dt.date.fromisoformat(arg.strip())
-                except ValueError:
-                    self.ui.warn("Dates look like 2026-12-01. Example: d 2026-12-01")
-                    continue
-                if day > self.today():
-                    self.ui.warn(f"{day.isoformat()} hasn't happened yet. Pick today or an earlier day.")
-                    continue
-                self.play_daily(day if day != self.today() else None)
-                return
-            if verb == "w" and not arg:
-                self.play_gauntlet(weekly=True)
-                return
-            if verb == "g":
-                chosen = gauntlet.parse_seed(arg.strip()) if arg.strip() else None
-                if arg.strip() and chosen is None:
-                    self.ui.warn(f"Seeds are whole numbers from 1 to {gauntlet.MAX_SEED}. Example: g 12345")
-                    continue
-                self.play_gauntlet(chosen)
-                return
-            if raw == "?":
-                self.ui.info("Type a mission number to see its briefing and play it.")
-                self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
-                self.ui.info("d DATE: practise a past daily, e.g. 'd 2026-12-01'. No rewards.")
-                self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
-                self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
-                self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
-                continue
-            m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
-            if m is None:
-                self.ui.warn("No mission with that number.")
-            elif self.progress[m.mid]["status"] == "locked":
-                self.ui.warn("Locked. Clear the previous mission first.")
-            else:
-                self.play(m)
-                return
+
+    def database_command(self, raw: str) -> str:
+        """Run one MISSION DATABASE command. Returns "back", "done" (a run was played) or "again"."""
+        if raw.lower() in ("b", "back", ""):
+            return "back"
+        verb, _, arg = raw.lower().partition(" ")
+        if verb == "t" and not arg:
+            self.training_range()
+            return "again"
+        if verb == "d":
+            if not arg:
+                self.play_daily()
+                return "done"
+            try:
+                day = dt.date.fromisoformat(arg.strip())
+            except ValueError:
+                self.ui.warn("Dates look like 2026-12-01. Example: d 2026-12-01")
+                return "again"
+            if day > self.today():
+                self.ui.warn(f"{day.isoformat()} hasn't happened yet. Pick today or an earlier day.")
+                return "again"
+            self.play_daily(day if day != self.today() else None)
+            return "done"
+        if verb == "w" and not arg:
+            self.play_gauntlet(weekly=True)
+            return "done"
+        if verb == "g":
+            chosen = gauntlet.parse_seed(arg.strip()) if arg.strip() else None
+            if arg.strip() and chosen is None:
+                self.ui.warn(f"Seeds are whole numbers from 1 to {gauntlet.MAX_SEED}. Example: g 12345")
+                return "again"
+            self.play_gauntlet(chosen)
+            return "done"
+        if raw == "?":
+            self.ui.info("Type a mission number to see its briefing and play it.")
+            self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
+            self.ui.info("d DATE: practise a past daily, e.g. 'd 2026-12-01'. No rewards.")
+            self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
+            self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
+            self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
+            return "again"
+        m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
+        if m is None:
+            self.ui.warn("No mission with that number.")
+        elif self.progress[m.mid]["status"] == "locked":
+            self.ui.warn("Locked. Clear the previous mission first.")
+        else:
+            self.play(m)
+            return "done"
+        return "again"
 
     def black_market(self) -> None:
         """Buy, equip and unequip gear."""
@@ -473,6 +493,7 @@ class Game:
             self.ui.alert()
             screens.game_over(self.ui, m, r.reason)
             credits = 0
+        self.stats.record_stages(r.stages)
         self.stats.record_mission(m.mid, r.success, r.ticks, m.par_ticks, r.peak, r.wrong, r.solved,
                                   len(r.items_used), credits)
         self._adapt()
@@ -537,8 +558,20 @@ class Game:
             self.ui.info("Daily run postponed.")
             return
         self.player.last_seed = seed
+        ghost = recording.best_daily(self._replay_folder(), day.isoformat(), difficulty)
+        if ghost:
+            self.ui.info(f"Ghost loaded: your best run of this daily scored {ghost['score']:,}. "
+                         "You'll see how you compare after each stage.")
+        splits: list[float] = []
 
         def between(ctx: MissionContext, n: int) -> None:
+            splits.append(round(ctx.ticks, 3))
+            if ghost and n < len(ghost["splits"]):
+                g = ghost["splits"][n]
+                gap = ctx.ticks - g
+                self.ui.info(f"Ghost: your best run finished stage {n + 1} at T {g:.0f}. You're at T "
+                             f"{ctx.ticks:.0f}, " + (f"{-gap:.0f} ahead." if gap < 0 else
+                                                     f"{gap:.0f} behind." if gap > 0 else "level."))
             self._stage_break()
 
         tips = self._new_kinds()
@@ -546,6 +579,8 @@ class Game:
             r = run_mission(self.ui, GameRNG(seed), self.cfg, m, difficulty, self.inventory, None, between,
                             debrief=self.settings.get("debrief"), tips=tips)
             rec["summary"] = recording.mission_summary(r)
+            rec["splits"] = splits + [round(r.ticks, 3)] if r.success else splits
+            rec["score"] = score_run(r, m.par_ticks).total
         if not r.success:
             screens.game_over(self.ui, m, r.reason)
         breakdown = score_run(r, m.par_ticks)
@@ -572,6 +607,7 @@ class Game:
             self.stats.record_daily_clear(day)
             n = self.stats.daily_streak_on(day)
             self.ui.ok(f"Daily streak: {n} day{'s' if n != 1 else ''}.")
+        self.stats.record_stages(r.stages)
         self.stats.record_mission(0, r.success, r.ticks, m.par_ticks, r.peak, r.wrong, r.solved,
                                   len(r.items_used), credits if r.success else 0)
         self.ui.alert()
@@ -580,7 +616,8 @@ class Game:
         self.persist()
         cleared = sum(1 for st in r.stages if st.cleared)
         self.offer_share(share.card(f"daily {day.isoformat()}", difficulty, breakdown.total, cleared, r.peak,
-                                    total=len(m.stages), unicode=self.ui.theme.unicode))
+                                    total=len(m.stages), unicode=self.ui.theme.unicode,
+                                    link=share.play_link(f"daily={day.isoformat()}")))
 
     def play_gauntlet(self, chosen_seed: int | None = None, weekly: bool = False) -> None:
         """Play the gauntlet.
@@ -593,13 +630,16 @@ class Game:
         practice = chosen_seed is not None
         difficulty = self.settings.get("difficulty")
         day = self.today()
+        modifier = gauntlet.weekly_modifier(day) if weekly else None
         if weekly:
             seed, key, board_seed = (gauntlet.weekly_seed(day), f"{gauntlet.WEEKLY_KEY}-{difficulty}",
                                      gauntlet.week_key(day))
             paid = self.save.get_score(key, board_seed) is None
+            mod = gauntlet.MODIFIERS[modifier]
             screens.gauntlet_intro(self.ui, seed, difficulty, False, f"WEEKLY GAUNTLET {gauntlet.week_code(day)}",
-                                   "First run this week: it pays out." if paid else
-                                   "You've claimed this week's reward. Play on to raise your best.")
+                                   f"This week's twist, {mod.name}: {mod.desc} "
+                                   + ("First run this week: it pays out." if paid else
+                                      "You've claimed this week's reward. Play on to raise your best."))
         else:
             seed = chosen_seed or self.rng.fork(f"gauntlet-{int(self.stats['gauntlet_runs'])}").seed
             key, board_seed, paid = f"{gauntlet.GAUNTLET_KEY}-{difficulty}", seed, not practice
@@ -611,8 +651,9 @@ class Game:
         tips = self._new_kinds()
         with self._recording("weekly" if weekly else "gauntlet", seed, difficulty, tips,
                              no_items=practice) as rec:
+            rec["modifier"] = modifier
             r = gauntlet.run_gauntlet(self.ui, seed, self.cfg, difficulty, None if practice else self.inventory,
-                                      debrief=self.settings.get("debrief"), tips=tips)
+                                      debrief=self.settings.get("debrief"), tips=tips, modifier=modifier)
             rec["summary"] = {"depth": r.depth, "score": r.score, "cashed_out": r.cashed_out}
         xp = int(r.score * self.cfg["gauntlet"]["xp_rate"])
         new_best = leveled = False
@@ -632,6 +673,7 @@ class Game:
                 leveled = pl.add_xp(xp, prog["xp_thresholds"])
                 pl.add_credits(r.credits)
             pl.play_ticks += r.ticks
+            self.stats.record_stages(r.stages)
             self.stats.record_gauntlet(r.depth, r.ticks, r.peak, r.wrong, r.solved, len(r.items_used),
                                        r.credits if paid else 0)
         self.ui.alert()
@@ -643,7 +685,7 @@ class Game:
         if weekly:
             from cyberheist.systems import share
             self.offer_share(share.card(f"weekly {gauntlet.week_code(day)}", difficulty, r.score, r.depth, r.peak,
-                                        unicode=self.ui.theme.unicode))
+                                        unicode=self.ui.theme.unicode, link=share.play_link("weekly")))
         else:
             self.ui.wait()
 
@@ -667,9 +709,13 @@ class Game:
         if keep and "summary" in data:
             data["inputs"] = recorder.inputs
             try:
-                recording.save(Path(self.save.path).parent / "replays", data)
+                recording.save(self._replay_folder(), data)
             except OSError:
                 self.ui.warn("Couldn't save a recording of this run.")
+
+    def _replay_folder(self) -> Path:
+        """Where recorded runs are kept: a ``replays`` folder next to the save."""
+        return Path(self.save.path).parent / "replays"
 
     def _new_kinds(self) -> set[str]:
         """Stage types the player has never cleared, so they get a first-time tip."""

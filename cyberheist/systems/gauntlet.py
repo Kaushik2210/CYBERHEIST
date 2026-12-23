@@ -18,7 +18,7 @@ from cyberheist.systems.inventory import Inventory
 # Each version keeps its own score boards.
 GAUNTLET_VERSION = 3       # 2: log audits joined every block; 3: logic locks and circuits too
 GAUNTLET_KEY = f"gauntlet-v{GAUNTLET_VERSION}"
-WEEKLY_KEY = f"weekly-v{GAUNTLET_VERSION}"
+WEEKLY_KEY = f"weekly-v{GAUNTLET_VERSION}m"      # "m": weekly runs have a modifier
 MAX_SEED = 0x7FFFFFFF
 
 BLOCK = ("network", "firewall", "cipher", "password", "audit", "logic", "circuit", "escape")
@@ -53,6 +53,35 @@ def week_key(day: dt.date) -> int:
 def weekly_seed(day: dt.date) -> int:
     """The seed everyone plays this week: the week plus the gauntlet version, e.g. 20265001."""
     return week_key(day) * 100 + GAUNTLET_VERSION
+
+
+@dataclass(frozen=True)
+class Modifier:
+    """The weekly gauntlet's twist for the week. Defaults change nothing."""
+
+    name: str
+    desc: str
+    threat_mult: float = 1.0      # detection rises this much faster at every depth
+    grace_mult: float = 1.0       # share of the usual quiet ticks per stage
+    cool_twice: bool = False      # cool off twice after each stage
+    overdrive_start: int = 0      # depths of Overdrive the run starts with
+    points_mult: float = 1.0
+
+
+MODIFIERS: dict[str, Modifier] = {
+    "heat_wave": Modifier("Heat Wave", "Detection rises 25% faster at every depth. Points x1.5.",
+                          threat_mult=1.25, points_mult=1.5),
+    "short_fuse": Modifier("Short Fuse", "Half the quiet ticks on every stage. Points x1.25.",
+                           grace_mult=0.5, points_mult=1.25),
+    "cold_snap": Modifier("Cold Snap", "Detection cools off twice after every stage.", cool_twice=True),
+    "hot_start": Modifier("Hot Start", "The run starts in Overdrive: double points and faster "
+                          "detection for the first three depths.", overdrive_start=3),
+}
+
+
+def weekly_modifier(day: dt.date) -> str:
+    """This week's modifier id, the same for everyone."""
+    return GameRNG(weekly_seed(day)).fork("modifier").choice(sorted(MODIFIERS))
 
 
 def stage_for(seed: int, depth: int) -> dict[str, Any]:
@@ -172,13 +201,14 @@ def new_context(ui: UI, seed: int, cfg: dict[str, Any], difficulty: str,
 class Run:
     """Applies the rising threat and the chosen perks to a mission context."""
 
-    def __init__(self, ctx: MissionContext, seed: int) -> None:
+    def __init__(self, ctx: MissionContext, seed: int, modifier: str | None = None) -> None:
         """Remember the starting modifiers, which every later depth scales from."""
         self.ctx, self.seed = ctx, seed
         self.cfg = ctx.cfg["gauntlet"]
+        self.mod = MODIFIERS[modifier] if modifier else Modifier("", "")
         self.perks: dict[str, int] = {}
         self.base_mult, self.base_tick = ctx.meter.mult, ctx.tick_mult
-        self.overdrive = 0          # depths of Overdrive left
+        self.overdrive = self.mod.overdrive_start        # depths of Overdrive left
 
     def take(self, pid: str) -> None:
         """Take a perk. Instant perks act now; the rest apply when the next stage starts."""
@@ -194,7 +224,7 @@ class Run:
 
     def threat(self, depth: int) -> float:
         """How much faster detection rises at ``depth``, before perks."""
-        return 1 + self.cfg["threat_per_depth"][self.ctx.difficulty] * (depth - 1)
+        return (1 + self.cfg["threat_per_depth"][self.ctx.difficulty] * (depth - 1)) * self.mod.threat_mult
 
     def enter(self, depth: int) -> None:
         """Set up the stage at ``depth``: its own puzzles and clock, and the current threat.
@@ -211,19 +241,22 @@ class Run:
         ctx.tick_mult = self.base_tick * cfg["overclock_mult"] ** stacks["overclock"]
         ctx.extra_attempts = stacks["spare_key"]
         grace = cfg["base_grace"] + ctx.diff["grace_bonus"] - cfg["grace_drop_per_depth"] * (depth - 1)
-        ctx.grace = ctx.ticks + max(cfg["min_grace"], grace) + cfg["slow_clock_ticks"] * stacks["slow_clock"]
+        ctx.grace = (ctx.ticks + max(cfg["min_grace"], grace) * self.mod.grace_mult
+                     + cfg["slow_clock_ticks"] * stacks["slow_clock"])
         ctx.max_ticks = round(ctx.ticks + cfg["stage_tick_limit"])
 
     def cool(self) -> None:
         """Cool off after a cleared stage."""
         self.ctx.cooldown()
+        if self.mod.cool_twice:
+            self.ctx.cooldown()
         self.ctx.meter.reduce(self.cfg["deep_freeze"] * self.perks.get("deep_freeze", 0))
 
     def points(self, depth: int, wrong: int) -> int:
         """Points for clearing ``depth`` (doubled while Overdrive is on)."""
         base = (self.cfg["score_base"] + self.cfg["score_step"] * (depth - 1)
                 + (self.cfg["clean_bonus"] if wrong == 0 else 0))
-        return base * (2 if self.overdrive else 1)
+        return round(base * (2 if self.overdrive else 1) * self.mod.points_mult)
 
     def cleared(self) -> None:
         """A stage was cleared: Overdrive counts down."""
@@ -262,12 +295,14 @@ def _choose(ui: UI, run: Run, depth: int, score: int) -> str | None:
 
 def run_gauntlet(ui: UI, seed: int, cfg: dict[str, Any], difficulty: str = "normal",
                  inventory: Inventory | None = None, debrief: bool = True,
-                 tips: Iterable[str] = ()) -> GauntletResult:
-    """Play stages until the player cashes out or gets caught."""
+                 tips: Iterable[str] = (), modifier: str | None = None) -> GauntletResult:
+    """Play stages until the player cashes out or gets caught. ``modifier`` is a MODIFIERS id."""
     ctx = new_context(ui, seed, cfg, difficulty, inventory)
     ctx.debrief = debrief
     ctx.tips = set(tips)
-    run = Run(ctx, seed)
+    run = Run(ctx, seed, modifier)
+    if modifier:
+        ui.box(f"THIS WEEK: {run.mod.name.upper()}", [run.mod.desc], role="warn")
     depth = score = 0
     cashed_out, reason = False, "Cashed out."
     while True:

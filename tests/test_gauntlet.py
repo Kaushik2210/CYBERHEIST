@@ -344,3 +344,55 @@ def test_a_run_that_always_takes_overdrive_still_ends():
     for difficulty in ("easy", "normal"):
         r, io = play(pick, difficulty=difficulty, seed=9)
         assert 2 <= r.depth < 80 and "Overdrive" in io.text()
+
+
+def test_weekly_modifier_is_fixed_for_the_week_and_varies_between_weeks():
+    import datetime as dt
+
+    from cyberheist.systems.gauntlet import MODIFIERS, weekly_modifier
+    monday = dt.date(2026, 12, 21)
+    assert {weekly_modifier(monday + dt.timedelta(days=i)) for i in range(7)} == {weekly_modifier(monday)}
+    seen = {weekly_modifier(monday + dt.timedelta(weeks=w)) for w in range(40)}
+    assert seen == set(MODIFIERS)
+
+
+def test_each_modifier_changes_what_it_says():
+    from cyberheist.core.state import load_config
+    from cyberheist.interface.theme import Theme
+    from cyberheist.interface.ui import UI, ScriptedIO
+    from cyberheist.systems.gauntlet import Run, new_context
+
+    def run(mod):
+        ctx = new_context(UI(ScriptedIO(), Theme("green"), typewriter=False, animations=False), 5, load_config(),
+                          "normal")
+        r = Run(ctx, 5, mod)
+        r.enter(3)
+        return r, ctx
+
+    plain, pctx = run(None)
+    heat, hctx = run("heat_wave")
+    assert heat.threat(3) == plain.threat(3) * 1.25 and heat.points(3, 0) == round(plain.points(3, 0) * 1.5)
+    fuse, fctx = run("short_fuse")
+    assert fctx.grace - fctx.ticks == (pctx.grace - pctx.ticks) / 2
+    hot, _ = run("hot_start")
+    assert hot.overdrive == 3 and hot.points(1, 0) == 2 * plain.points(1, 0)
+    cold, cctx = run("cold_snap")
+    for r, c in ((plain, pctx), (cold, cctx)):
+        c.meter.level = 50
+        r.cool()
+    assert cctx.meter.level < pctx.meter.level
+
+
+def test_weekly_run_shows_the_twist_and_replays_with_it(tmp_path):
+    import json
+
+    from cyberheist.core.game import Game
+    from cyberheist.interface.ui import ScriptedIO
+    from cyberheist.systems import recording
+    io = ScriptedIO(["Neo_01", "3", "w", "y", "1", "x", "", "8"], autopilot=True)
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    assert "This week's twist" in io.text() and "THIS WEEK:" in io.text()
+    run = recording.list_runs(tmp_path / "replays")[-1]
+    data = json.loads(run.read_text(encoding="utf-8"))
+    assert data["kind"] == "weekly" and data["modifier"]
+    assert recording.replay(run, ScriptedIO()) == data["summary"]

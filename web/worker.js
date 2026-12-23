@@ -61,6 +61,11 @@ self.onmessage = async (event) => {
       py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
       py.FS.writeFile(path, bytes);
     }
+    for (const [path, bytes] of Object.entries(msg.extra || {})) {   // e.g. a recorded run to watch
+      if (!path.startsWith(HOME + "/upload/")) continue;
+      py.FS.mkdirTree(path.slice(0, path.lastIndexOf("/")));
+      py.FS.writeFile(path, bytes);
+    }
     lastSaved = new Map(Object.entries(readTree(SAVE_DIR, {})).map(([p, i]) => [p, i.stat]));
     py.setStdout({ write: (buf) => { post("out", { bytes: buf.slice() }); return buf.length; }, isatty: true });
     py.setStderr({ write: (buf) => { post("out", { bytes: buf.slice() }); return buf.length; }, isatty: true });

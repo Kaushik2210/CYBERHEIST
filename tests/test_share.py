@@ -118,3 +118,9 @@ def test_clearing_todays_daily_extends_the_streak_in_game(tmp_path):
     assert g.stats["daily_streak"] == 1 and "Daily streak: 1 day" in io.text()
     g2, io2 = game(tmp_path, ["3", "d", "8"], day=DAY + dt.timedelta(days=1))
     assert g2.stats["daily_streak"] == 2 and "Daily streak: 2 days" in io2.text()
+
+
+def test_a_card_can_carry_a_play_link():
+    card = share.card("daily 2026-12-09", "normal", score=10, cleared=1, total=5, peak=3,
+                      link=share.play_link("daily=2026-12-09"))
+    assert card.splitlines()[-1] == "Play it: https://kaushik2210.github.io/CYBERHEIST/?daily=2026-12-09"

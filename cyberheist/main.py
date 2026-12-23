@@ -43,6 +43,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                     help="play back a recorded run: a file, or 'last' for the most recent")
     ap.add_argument("--replay-speed", type=float, default=0.03, metavar="SECONDS",
                     help="typing speed for --replay, seconds per letter (default 0.03; 0 is instant)")
+    ap.add_argument("--start", metavar="COMMAND", default="",
+                    help="run a MISSION DATABASE command right after boot, e.g. 'g 46', 'd', 'w' or 't'")
+    ap.add_argument("--screen-reader", action="store_true",
+                    help="plain text for screen readers this session (no frames, colour or animation)")
     ap.add_argument("--doctor", action="store_true",
                     help="check Python, the terminal, the save file and mission files, then exit")
     ap.add_argument("--export-save", type=Path, metavar="FILE",
@@ -164,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         sm.close()
         print(f"Save reset. Old save kept as {backup}." if backup else "Save reset (there was no previous save).")
     signal.signal(signal.SIGINT, _on_sigint)
-    game = Game(ConsoleIO(), args.save_path, seed=args.seed)
+    game = Game(ConsoleIO(), args.save_path, seed=args.seed, start=args.start, screen_reader=args.screen_reader)
     game.run()
     return 0
 

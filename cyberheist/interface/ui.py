@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import sys
+import textwrap
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
@@ -155,8 +156,9 @@ class UI:
         self.say(f"[x] {text}", "danger")
 
     def info(self, text: str) -> None:
-        """Info line."""
-        self.say(f"[i] {text}", "info")
+        """Info line, wrapped to 80 columns with later lines indented under the text."""
+        for n, chunk in enumerate(textwrap.wrap(text, 76) or [""]):
+            self.say(f"{'[i] ' if n == 0 else '    '}{chunk}", "info")
 
     def clear_screen(self) -> None:
         """Wipe the screen, e.g. to hide something the player had to memorise."""

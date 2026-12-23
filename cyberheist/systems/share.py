@@ -11,17 +11,29 @@ import sys
 GAUNTLET_BAR = 10
 
 
+PLAY_URL = "https://kaushik2210.github.io/CYBERHEIST/"
+
+
+def play_link(query: str) -> str:
+    """A link that opens the browser version straight into a run, e.g. play_link("daily=2026-12-09")."""
+    return f"{PLAY_URL}?{query}"
+
+
 def card(label: str, difficulty: str, score: int, cleared: int, peak: float, total: int | None = None,
-         unicode: bool = True) -> str:
-    """Two lines to paste into a chat. ``total`` is the stage count for a daily; None for a gauntlet."""
+         unicode: bool = True, link: str = "") -> str:
+    """Lines to paste into a chat. ``total`` is the stage count for a daily; None for a gauntlet.
+
+    ``link`` (see :func:`play_link`) adds a third line so friends can play the same run in a browser.
+    """
     full, empty, dot = ("▰", "▱", "·") if unicode else ("#", "-", "-")
     if total is not None:
         bar, detail = full * cleared + empty * (total - cleared), f"{cleared}/{total} stages"
     else:
         bar = full * min(cleared, GAUNTLET_BAR) + ("+" if cleared > GAUNTLET_BAR else "")
         detail = f"depth {cleared}"
-    return (f"CYBERHEIST {label} {dot} {difficulty.upper()}\n"
+    text = (f"CYBERHEIST {label} {dot} {difficulty.upper()}\n"
             f"{bar} {detail} {dot} {score:,} pts {dot} peak {peak:.0f}%")
+    return f"{text}\nPlay it: {link}" if link else text
 
 
 def _commands() -> list[tuple[list[str], str]]:

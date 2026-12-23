@@ -1,11 +1,12 @@
 // The page side of the browser build: the terminal, line editing, saves in IndexedDB,
-// and the worker that runs the game.
+// links that open a run, on-screen keys, replays, and the worker that runs the game.
 "use strict";
 (() => {
   const COLS = 80, ROWS = 30, MAX_LINE = 4096;
-  const statusBox = document.getElementById("status");
-  const statusText = document.getElementById("status-text");
-  const notice = document.getElementById("notice");
+  const MAX_SAVE = 50 * 1024 * 1024, MAX_RUN = 5 * 1024 * 1024;
+  const UPLOAD = "/home/pyodide/upload/run.json";
+  const $ = (id) => document.getElementById(id);
+  const statusBox = $("status"), statusText = $("status-text"), notice = $("notice");
   const encoder = new TextEncoder();
 
   function setStatus(text, state) {
@@ -15,6 +16,7 @@
   function showNotice(text) { notice.textContent = text; notice.hidden = !text; }
 
   // ---- Cross-origin isolation (needed for SharedArrayBuffer) ------------------------------
+  // sw.js adds the headers, and also keeps a copy of everything so the page works offline.
   if (!self.crossOriginIsolated) {
     if ("serviceWorker" in navigator && !sessionStorage.getItem("ch-reloaded")) {
       setStatus("Preparing the page (one-time setup)");
@@ -28,6 +30,22 @@
     return;
   }
   sessionStorage.removeItem("ch-reloaded");
+  navigator.serviceWorker.register("sw.js").catch(() => {});   // picks up updates to the worker
+
+  // ---- Links that open a run: ?seed=46, ?daily, ?daily=2026-12-01, ?weekly, ?training -----
+  function linkStart(params) {
+    const seed = params.get("seed"), daily = params.get("daily");
+    if (seed !== null) return /^[1-9]\d{0,8}$/.test(seed) ? ["g " + seed, "gauntlet seed " + seed] : null;
+    if (daily !== null) {
+      if (daily === "") return ["d", "today's daily"];
+      return /^\d{4}-\d{2}-\d{2}$/.test(daily) ? ["d " + daily, "the daily from " + daily] : null;
+    }
+    if (params.has("weekly")) return ["w", "this week's gauntlet"];
+    if (params.has("training")) return ["t", "the training range"];
+    return null;
+  }
+  const params = new URLSearchParams(location.search);
+  const link = linkStart(params);
 
   // ---- Saves: files kept in IndexedDB, keyed by their path under ~/.cyberheist -----------
   const dbReady = new Promise((resolve, reject) => {
@@ -68,12 +86,15 @@
 
   // ---- Terminal ---------------------------------------------------------------------------
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const srBox = $("sr");
+  srBox.checked = params.has("sr") || localStorage.getItem("ch-sr") === "1";
   const term = new Terminal({
     cols: COLS, rows: ROWS, convertEol: true, cursorBlink: !reduced, scrollback: 2000,
+    screenReaderMode: srBox.checked,
     fontFamily: getComputedStyle(document.body).getPropertyValue("--mono"),
     theme: { background: "#061208", foreground: "#d6f5dc", cursor: "#39e27a", selectionBackground: "#1d5a2e" },
   });
-  term.open(document.getElementById("terminal"));
+  term.open($("terminal"));
 
   // Fit 80 columns into the available width by choosing the font size.
   const probe = document.createElement("canvas").getContext("2d");
@@ -83,10 +104,17 @@
     const width = document.querySelector(".screen").clientWidth - 24;
     const size = Math.max(7, Math.min(17, Math.floor(width / (COLS * ratio) * 10) / 10));
     if (term.options.fontSize !== size) term.options.fontSize = size;
-    showNotice(size < 10 ? "This screen is narrow, so the text is small. The game is easiest with a keyboard and a wider screen." : "");
+    if (size < 10 && notice.hidden) showNotice("This screen is narrow, so the text is small. The on-screen keys below help on a phone.");
   }
   addEventListener("resize", fit);
   fit();
+
+  // Shown at once, while Python downloads, so the page is never a blank box.
+  function splash() {
+    term.write("\x1b[1;32m  >_ CYBERHEIST\x1b[0m\r\n");
+    term.write("\x1b[2m  The terminal break-in. Booting the deck...\x1b[0m\r\n\r\n");
+  }
+  function splashLine(text) { if (!running) term.write("\x1b[32m  > \x1b[0m" + text + "\r\n"); }
 
   // ---- The worker and the line it is waiting for ------------------------------------------
   let worker = null, control, data, interrupt, waiting = false, running = false, ended = false;
@@ -102,19 +130,28 @@
     waiting = false;
   }
 
-  async function start() {
+  // args: extra command-line arguments; extra: files to put in the worker, {absolute path: bytes}.
+  async function start(args, extra) {
     if (worker) worker.terminate();
     term.reset();
+    term.options.screenReaderMode = srBox.checked;
     ended = false; waiting = false; running = false; line = ""; queue.length = 0;
     control = new Int32Array(new SharedArrayBuffer(8));
     data = new Uint8Array(new SharedArrayBuffer(MAX_LINE));
     interrupt = new Uint8Array(new SharedArrayBuffer(1));
-    setStatus("Loading Python (about 12 MB the first time, cached after that)");
+    splash();
+    const loading = "Loading Python (about 12 MB the first time, cached after that)";
+    setStatus(loading);
+    splashLine(loading);
     worker = new Worker("worker.js", { type: "module" });
     worker.onmessage = (event) => {
       const msg = event.data;
-      if (msg.type === "status") setStatus(msg.text);
-      else if (msg.type === "ready") { running = true; setStatus("Running. Click the terminal to type.", "ready"); term.focus(); }
+      if (msg.type === "status") { setStatus(msg.text); splashLine(msg.text); }
+      else if (msg.type === "ready") {
+        term.reset(); running = true;
+        setStatus("Running. Click the terminal to type.", "ready");
+        if (!keysShown()) term.focus();
+      }
       else if (msg.type === "out") term.write(msg.bytes);
       else if (msg.type === "save") saveFiles(msg.changed, msg.removed);
       else if (msg.type === "waiting") {
@@ -132,10 +169,13 @@
     worker.onerror = (event) => setStatus("Something went wrong: " + event.message, "error");
     let files = {};
     try { files = await loadFiles(); } catch (err) { showNotice("Saves are unavailable in this browser, so progress won't be kept."); }
-    worker.postMessage({ type: "start", control: control.buffer, data: data.buffer, interrupt: interrupt.buffer, files });
+    const all = (args || []).concat(srBox.checked ? ["--screen-reader"] : []);
+    worker.postMessage({ type: "start", control: control.buffer, data: data.buffer, interrupt: interrupt.buffer,
+                         files, extra: extra || {}, args: all });
   }
 
-  term.onData((input) => {
+  // One handler for typed keys, pasted text and the on-screen keys.
+  function handleInput(input) {
     if (ended) { if (/[\r\n]/.test(input)) start(); return; }
     if (!running) return;
     for (let i = 0; i < input.length; i++) {
@@ -158,19 +198,108 @@
         line += ch; term.write(ch);
       }
     }
+  }
+  term.onData(handleInput);
+
+  // ---- On-screen keys (shown by default on touch screens) ---------------------------------
+  const keys = $("keys"), toggleKeys = $("toggle-keys");
+  function keysShown() { return !keys.hidden; }
+  function showKeys(on) {
+    keys.hidden = !on;
+    toggleKeys.setAttribute("aria-pressed", String(on));
+    localStorage.setItem("ch-keys", on ? "1" : "0");
+  }
+  const savedKeys = localStorage.getItem("ch-keys");
+  showKeys(savedKeys === null ? matchMedia("(pointer: coarse)").matches : savedKeys === "1");
+  toggleKeys.addEventListener("click", () => showKeys(!keysShown()));
+  keys.addEventListener("mousedown", (event) => event.preventDefault());   // keep focus where it is
+  keys.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (button.dataset.key === "type") { term.focus(); return; }
+    const send = button.dataset.send;
+    handleInput(send === "hint" ? "hint\r" : send);
   });
 
-  document.getElementById("restart").addEventListener("click", () => start());
-  document.getElementById("download").addEventListener("click", async () => {
+  // ---- Buttons ----------------------------------------------------------------------------
+  $("restart").addEventListener("click", () => start());
+  srBox.addEventListener("change", () => {
+    localStorage.setItem("ch-sr", srBox.checked ? "1" : "0");
+    showNotice(srBox.checked ? "Screen reader mode is on: plain text, no frames or animation. The game restarted to apply it; your progress is kept."
+                             : "Screen reader mode is off. The game restarted to apply it; your progress is kept.");
+    start();
+  });
+  $("download").addEventListener("click", async () => {
     const files = await loadFiles().catch(() => ({}));
     if (!files["save.db"]) { showNotice("There's no save yet. Play for a moment first."); return; }
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(new Blob([files["save.db"]], { type: "application/vnd.sqlite3" }));
-    link.download = "cyberheist-save.db";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([files["save.db"]], { type: "application/vnd.sqlite3" }));
+    a.download = "cyberheist-save.db";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
-  document.getElementById("wipe").addEventListener("click", async () => {
+
+  // Load a save.db from the terminal version (or one downloaded here earlier).
+  const saveInput = $("save-file");
+  $("load").addEventListener("click", () => saveInput.click());
+  saveInput.addEventListener("change", async () => {
+    const file = saveInput.files[0];
+    saveInput.value = "";
+    if (!file) return;
+    if (file.size > MAX_SAVE) { showNotice("That file is too big to be a CYBERHEIST save."); return; }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (new TextDecoder().decode(bytes.slice(0, 16)) !== "SQLite format 3\0") {
+      showNotice("That isn't a save file. Look for save.db in the .cyberheist folder in your home folder.");
+      return;
+    }
+    const files = await loadFiles().catch(() => ({}));
+    if (files["save.db"] && !confirm("Replace the progress saved in this browser with " + file.name + "? This can't be undone.")) return;
+    if (worker) worker.terminate();
+    await store("readwrite", (s) => { s.put(bytes, "save.db"); s.delete("save.db-journal"); });
+    showNotice("Loaded " + file.name + ". The game checks it as it starts.");
+    start();
+  });
+
+  // Watch a recorded run: the last one from this browser, or a file.
+  $("watch-last").addEventListener("click", async () => {
+    const files = await loadFiles().catch(() => ({}));
+    if (!Object.keys(files).some((name) => name.startsWith("replays/"))) {
+      showNotice("No recorded runs in this browser yet. Play a mission, daily or gauntlet run first.");
+      return;
+    }
+    showNotice("Playing back your last run. Restart returns to the game.");
+    start(["--replay", "last"]);
+  });
+  async function watchFile(file) {
+    if (!file) return;
+    if (file.size > MAX_RUN) { showNotice("That file is too big to be a recorded run."); return; }
+    const text = await file.text();
+    let run = null;
+    try { run = JSON.parse(text); } catch (_) { /* reported below */ }
+    if (!run || !Array.isArray(run.inputs) || !run.kind) {
+      showNotice("That isn't a CYBERHEIST recording. Recorded runs are the .json files in ~/.cyberheist/replays.");
+      return;
+    }
+    showNotice("Playing back " + file.name + ". Restart returns to the game.");
+    start(["--replay", UPLOAD], { [UPLOAD]: encoder.encode(text) });
+  }
+  const runInput = $("run-file");
+  $("watch-file").addEventListener("click", () => runInput.click());
+  runInput.addEventListener("change", () => { const f = runInput.files[0]; runInput.value = ""; watchFile(f); });
+  const screen = document.querySelector(".screen");
+  screen.addEventListener("dragover", (event) => {
+    if (![...event.dataTransfer.types].includes("Files")) return;
+    event.preventDefault();
+    screen.classList.add("dropping");
+  });
+  screen.addEventListener("dragleave", () => screen.classList.remove("dropping"));
+  screen.addEventListener("drop", (event) => {
+    event.preventDefault();
+    screen.classList.remove("dropping");
+    watchFile(event.dataTransfer.files[0]);
+  });
+
+  $("wipe").addEventListener("click", async () => {
     if (!confirm("Delete your CYBERHEIST progress saved in this browser? This can't be undone.")) return;
     if (worker) worker.terminate();
     await store("readwrite", (s) => s.clear());
@@ -178,5 +307,12 @@
     start();
   });
 
-  start();
+  // ---- Go ---------------------------------------------------------------------------------
+  if (link) {
+    showNotice("This link opens " + link[1] + ". Register or log in as usual and it starts straight away.");
+    start(["--start", link[0]]);
+  } else {
+    if (params.has("seed") || params.has("daily")) showNotice("That link's seed or date doesn't look right, so the game opened normally.");
+    start();
+  }
 })();

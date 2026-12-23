@@ -4,6 +4,28 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- **Ghost runs:** replaying a daily you've played shows your best run's time after each stage.
+- **Weekly twists:** each weekly gauntlet has one modifier (Heat Wave, Short Fuse, Cold Snap
+  or Hot Start), the same for everyone that week.
+- **Challenge stats:** HACKER PROFILE shows clear rate, average ticks, wrong guesses and
+  hints for each challenge type, and names your weak spot.
+- **`--start` and `--screen-reader`:** open a run straight after boot, or use screen-reader
+  mode for one session.
+- **Browser version:** starts with a splash at once, keeps a copy so later visits are faster
+  and work offline, installs as an app, opens runs from links (`?seed=46`, `?daily`,
+  `?weekly`, `?training`), has on-screen keys for phones, a screen-reader mode, save import,
+  and a replay viewer for recorded runs.
+- Daily and weekly share cards end with a link that opens the same run in a browser.
+- A Homebrew formula is attached to each release.
+- After each Pages deploy, CI opens the live site in a headless browser and plays the first
+  moments.
+
+### Changed
+- Weekly gauntlet scores start a new board, since weekly runs now have a twist.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added
@@ -184,6 +206,7 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
+[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.7.0...HEAD
 [0.7.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.7.0
 [0.6.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.1
 [0.6.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.6.0

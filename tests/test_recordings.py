@@ -89,3 +89,25 @@ def test_doctor_reports_each_check(tmp_path, capsys):
     corrupt.write_bytes(b"not a database at all" * 50)
     assert main.main(["--save-path", str(corrupt), "--doctor"]) == 1
     assert "PROBLEM" in capsys.readouterr().out and corrupt.exists()        # doctor never moves the file
+
+
+def test_second_daily_run_races_the_first_as_a_ghost(tmp_path):
+    for _ in range(2):
+        io = ScriptedIO(["Neo_01", "3", "d", "8"], autopilot=True)
+        Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    data = [json.loads(f.read_text(encoding="utf-8")) for f in recording.list_runs(tmp_path / "replays")]
+    assert len(data) == 2 and all(len(d["splits"]) == 6 and isinstance(d["score"], int) for d in data)
+    out = io.text()
+    assert "Ghost loaded" in out and out.count("Ghost: your best run finished stage") == 5
+    best = recording.best_daily(tmp_path / "replays", data[0]["day"], data[0]["difficulty"])
+    assert best["score"] == max(d["score"] for d in data)
+
+
+def test_ghost_ignores_other_days_and_broken_files(tmp_path):
+    folder = tmp_path / "replays"
+    recording.save(folder, {"kind": "daily", "day": "2026-01-01", "difficulty": "normal", "splits": [1],
+                            "score": 900, "inputs": [], "summary": {}}, stamp="a")
+    (folder / "run-b.json").write_text("{broken", encoding="utf-8")
+    assert recording.best_daily(folder, "2026-01-02", "normal") is None
+    assert recording.best_daily(folder, "2026-01-01", "hard") is None
+    assert recording.best_daily(folder, "2026-01-01", "normal")["score"] == 900

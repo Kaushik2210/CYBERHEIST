@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 KEYS = (
     "missions_attempted", "missions_won", "missions_failed", "streak", "best_streak",
@@ -17,6 +18,11 @@ CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",
               "network": "networks_mapped", "escape": "escapes", "audit": "audits_cleared",
               "logic": "logic_locks_opened", "circuit": "circuits_routed"}
+KIND_NAMES = {"cipher": "Cipher", "firewall": "Firewall", "password": "Password", "network": "Network",
+              "escape": "Escape", "audit": "Log audit", "logic": "Logic lock", "circuit": "Circuit"}
+KIND_FIELDS = ("tried", "cleared", "ticks", "wrong", "hints")
+KIND_KEYS = tuple(f"kind_{k}_{f}" for k in STAGE_KEYS for f in KIND_FIELDS)
+WEAK_MIN_TRIES = 3          # a challenge needs this many attempts before it can be called a weak spot
 
 
 class Statistics:
@@ -24,7 +30,7 @@ class Statistics:
 
     def __init__(self, rows: Mapping[str, float] | None = None) -> None:
         """Start from saved rows; unknown keys are ignored, missing ones start at zero."""
-        self.values: dict[str, float] = {k: 0.0 for k in KEYS}
+        self.values: dict[str, float] = {k: 0.0 for k in KEYS + KIND_KEYS}
         for k, v in (rows or {}).items():
             if k in self.values:
                 self.values[k] = max(0.0, float(v))
@@ -102,6 +108,53 @@ class Statistics:
         for stage, n in solved.items():
             if stage in STAGE_KEYS:
                 v[STAGE_KEYS[stage]] += n
+
+    def record_stages(self, logs: Iterable[Any]) -> None:
+        """Fold per-challenge results (debrief StageLogs) into the challenge stats.
+
+        Ticks only count for cleared stages, so the average is "how long a clear takes".
+        """
+        v = self.values
+        for log in logs:
+            if log.kind not in STAGE_KEYS:
+                continue
+            key = f"kind_{log.kind}_"
+            v[key + "tried"] += 1
+            v[key + "wrong"] += log.wrong
+            v[key + "hints"] += log.hints
+            if log.cleared:
+                v[key + "cleared"] += 1
+                v[key + "ticks"] += log.ticks
+
+    def challenge_rows(self) -> list[tuple[str, str, str, str, str, str]]:
+        """One row per challenge played: name, tried, clear rate, average ticks, wrong and hints per try."""
+        v, rows = self.values, []
+        for kind, name in KIND_NAMES.items():
+            key = f"kind_{kind}_"
+            tried, cleared = int(v[key + "tried"]), int(v[key + "cleared"])
+            if not tried:
+                continue
+            rows.append((name, str(tried), f"{100 * cleared / tried:.0f}%",
+                         f"{v[key + 'ticks'] / cleared:.0f}" if cleared else "-",
+                         f"{v[key + 'wrong'] / tried:.1f}", f"{v[key + 'hints'] / tried:.1f}"))
+        return rows
+
+    def weak_spot(self) -> str | None:
+        """Advice about the challenge that goes worst, or None until there's enough play to say."""
+        v, worst = self.values, None
+        for kind, name in KIND_NAMES.items():
+            key = f"kind_{kind}_"
+            tried = v[key + "tried"]
+            if tried < WEAK_MIN_TRIES:
+                continue
+            rank = (v[key + "cleared"] / tried, -v[key + "wrong"] / tried)
+            if worst is None or rank < worst[0]:
+                worst = (rank, kind, name)
+        if worst is None:
+            return None
+        (rate, neg_wrong), kind, name = worst
+        return (f"Weak spot: {name}. You clear {100 * rate:.0f}% of them with {-neg_wrong:.1f} wrong guesses "
+                f"a try. Drill it on the training range ('t' in the mission database).")
 
     def dashboard_rows(self) -> list[tuple[str, str]]:
         """Label/value pairs for the statistics screen."""
