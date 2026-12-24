@@ -73,13 +73,15 @@ Captured from real game runs with `python tools/screenshots.py`.
 - **Past dailies and streaks.** `d 2026-12-01` replays that day's daily as practice.
   Clearing the daily on consecutive days builds a streak. Seven days in a row unlocks
   Daily Devotion. `d cal` shows the last four weeks: your best score each day, the days you
-  played but never cleared, and the days you missed.
+  played but never cleared, and the days you missed, with each week's average and whether
+  this week is up or down on last week.
 - **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
   week pays out. Later runs can still raise your best. Each week has one twist: Heat Wave
   (detection 25% faster, points x1.5), Short Fuse (half the quiet ticks, points x1.25),
   Cold Snap (cool off twice after each stage) or Hot Start (begin in Overdrive). Reaching
   depth 10 under a twist unlocks its Survivor achievement; all four unlock All Weathers.
+  `w log` lists your last eight weeks: each week's twist and how deep you got.
 - **Ghost runs.** Play a daily again and your best recorded run of it races you: after
   each stage you see how far ahead or behind its time you are. To race a friend instead,
   get their run's `.json` from their `~/.cyberheist/replays` folder and start with
@@ -88,7 +90,7 @@ Captured from real game runs with `python tools/screenshots.py`.
 - **Replay library.** Every run is recorded. `r` in MISSION DATABASE lists your last ten
   (when, what, how it went); pick one to watch it again. Nothing in your save changes.
 - **Shortcuts.** The MISSION DATABASE commands also work straight from the main menu:
-  `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `t` (training), `t w` and `r`.
+  `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `w log`, `t` (training), `t w` and `r`.
 - **Coming back.** When you log in, the game says if today's daily is waiting, if your
   daily streak needs today's clear to survive, and what this week's gauntlet twist is.
   ACHIEVEMENTS opens with the three you're closest to. In HACKER PROFILE, `c` copies a

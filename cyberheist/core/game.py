@@ -28,6 +28,19 @@ from cyberheist.systems.statistics import STAGE_KEYS, Statistics
 
 SHORTCUTS = ("d", "g", "w", "t", "r")    # MISSION DATABASE commands that also work at the main menu
 REPLAY_LIST = 10
+WEEKLY_LOG = 8
+
+
+def _trend(last: int | None, now: int | None) -> str:
+    """One phrase comparing this week's daily average with last week's."""
+    if now is None:
+        return "Nothing played this week yet."
+    if last is None:
+        return f"This week's average: {now:,}."
+    if now == last:
+        return f"This week's average matches last week's: {now:,}."
+    word = "up" if now > last else "down"
+    return f"This week's average is {word} {abs(now - last):,} on last week ({last:,} to {now:,})."
 MAIN_OPTIONS = [
     ("new", "NEW GAME"), ("continue", "CONTINUE OPERATION"), ("database", "MISSION DATABASE"),
     ("market", "BLACK MARKET"), ("profile", "HACKER PROFILE"), ("achievements", "ACHIEVEMENTS"),
@@ -225,7 +238,7 @@ class Game:
     def main_menu(self) -> None:
         """Show the main menu once and run the chosen option."""
         choice = Menu("MAIN MENU", MAIN_OPTIONS, allow_back=False, shortcuts=SHORTCUTS,
-                      help_text="Type an option number. Shortcuts: d = daily, d cal = calendar, g = gauntlet, "
+                      help_text="Type an option number. Shortcuts: d = daily, d cal = calendar, g = gauntlet, w log, "
                                 "w = weekly, t = training, t w = weak spot, r = replays.").choose(self.ui)
         if choice and choice.startswith("cmd:"):
             self.database_command(choice[4:])
@@ -323,6 +336,9 @@ class Game:
                 return "again"
             self.play_daily(day if day != self.today() else None)
             return "done"
+        if verb == "w" and arg.strip() in ("log", "history"):
+            self.weekly_log()
+            return "again"
         if verb == "w" and not arg:
             self.play_gauntlet(weekly=True)
             return "done"
@@ -338,6 +354,7 @@ class Game:
             self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
             self.ui.info("d DATE: practise a past daily, e.g. 'd 2026-12-01'. No rewards.")
             self.ui.info("d cal: your last four weeks of dailies: cleared, failed or missed.")
+            self.ui.info("w log: your last eight weekly gauntlets, with each week's twist.")
             self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
             self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
             self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
@@ -527,9 +544,9 @@ class Game:
         days = [start + dt.timedelta(days=i) for i in range(28)]
         key = f"{DAILY_KEY}-{difficulty}"
         played = self.save.scores_between(key, daily_seed(days[0]), daily_seed(days[-1]))
-        rows, missed = [], []
+        rows, missed, averages = [], [], []
         for week in range(4):
-            cells = []
+            cells, scores = [], []
             for day in days[week * 7:(week + 1) * 7]:
                 r = played.get(daily_seed(day))
                 if day > today:
@@ -538,17 +555,40 @@ class Game:
                     cells.append("-")
                     missed.append(day)
                 else:
+                    scores.append(r["best"])
                     cells.append(f"{r['best']:,}x" if r["cleared"] == 0 else f"{r['best']:,}")
-            rows.append([f"{days[week * 7]:%d %b}"] + cells)
+            averages.append(round(sum(scores) / len(scores)) if scores else None)
+            rows.append([f"{days[week * 7]:%d %b}"] + cells + [f"{averages[-1]:,}" if scores else "-"])
         self.ui.say(f"DAILY CALENDAR ({difficulty.upper()}): the last four weeks", "accent")
-        self.ui.table(["WEEK OF", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"], rows)
+        self.ui.table(["WEEK OF", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN", "AVG"], rows)
         self.ui.info("A number is your best score that day; x means you never cleared it; - is a missed day.")
+        self.ui.info(f"Played {len(played)} of the last {(today - days[0]).days + 1} days.")
+        self.ui.info(_trend(averages[-2], averages[-1]))
         streak = self.stats.daily_streak_on(today)
         self.ui.info(f"Daily streak: {streak} day{'s' if streak != 1 else ''}. "
                      f"Best: {int(self.stats['best_daily_streak'])}.")
         past = [d for d in missed if d != today]
         if past:
             self.ui.info(f"Replay a missed day as practice, e.g. 'd {past[-1].isoformat()}'.")
+        self.ui.wait()
+
+    def weekly_log(self) -> None:
+        """The last eight weekly gauntlets on this difficulty: the twist and how deep you got."""
+        difficulty = self.settings.get("difficulty")
+        key, today = f"{gauntlet.WEEKLY_KEY}-{difficulty}", self.today()
+        rows, played = [], 0
+        for back in range(WEEKLY_LOG):
+            day = today - dt.timedelta(weeks=back)
+            r = self.save.get_score(key, gauntlet.week_key(day))
+            played += r is not None
+            result = (f"depth {r['depth']}, {r['best']:,} pts" if r else
+                      "not played yet" if back == 0 else "-")
+            rows.append([gauntlet.week_code(day) + (" (now)" if back == 0 else ""),
+                         gauntlet.MODIFIERS[gauntlet.weekly_modifier(day)].name, result])
+        self.ui.say(f"WEEKLY GAUNTLETS ({difficulty.upper()}): the last {WEEKLY_LOG} weeks", "accent")
+        self.ui.table(["WEEK", "TWIST", "YOUR BEST"], rows)
+        self.ui.info(f"Played {played} of {WEEKLY_LOG}. A week's twist and seed are the same for everyone; "
+                     "'w' plays this week's.")
         self.ui.wait()
 
     def weak_spot_drills(self) -> None:

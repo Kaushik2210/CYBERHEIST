@@ -9,8 +9,12 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 ### Added
 - **Replay library:** `r` in MISSION DATABASE lists your ten newest recorded runs and plays
   the one you pick, without leaving the game.
-- **Main-menu shortcuts:** `d`, `d cal`, `g`, `w`, `t`, `t w` and `r` work straight from the
-  main menu. `?` there lists them.
+- **Weekly log:** `w log` lists your last eight weekly gauntlets: the twist each week and
+  your best depth and score.
+- **Calendar averages:** `d cal` has an AVG column per week and says whether this week's
+  average is up or down on last week's.
+- **Main-menu shortcuts:** `d`, `d cal`, `g`, `w`, `w log`, `t`, `t w` and `r` work straight
+  from the main menu. `?` there lists them.
 
 ## [0.9.0] - 2026-12-24
 
