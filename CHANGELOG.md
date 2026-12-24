@@ -9,6 +9,9 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 ### Added
 - **Daily form:** after a daily, a line compares your score with your average over the
   last 28 days (once you have played three of them).
+- **Keep a run:** `k 2` in the replay library keeps run 2, so it's never deleted to make
+  room for new recordings (only the newest 20 are stored). Kept runs are marked `*` and
+  always listed; `k 2` again stops keeping it.
 - **Replay speed:** in the replay library, `2 slow` or `2 fast` picks how fast the run plays.
 
 ## [0.9.1] - 2026-12-24

@@ -22,7 +22,8 @@ from cyberheist.interface.theme import Theme
 from cyberheist.interface.ui import UI
 from cyberheist.systems.inventory import Inventory
 
-KEEP = 20
+KEEP = 20                   # newest recordings kept; kept runs ("k" in the library) don't count
+KEPT = ".kept.json"         # file ending of a run the player chose to keep
 FORMAT = "cyberheist-replay"
 
 
@@ -68,12 +69,12 @@ class ReplayIO:
 
 
 def save(folder: Path, data: dict[str, Any], stamp: str | None = None) -> Path:
-    """Write one recording and keep only the newest ``KEEP``."""
+    """Write one recording and keep only the newest ``KEEP``, plus any the player kept."""
     folder.mkdir(parents=True, exist_ok=True)
     stamp = stamp or dt.datetime.now().strftime("%Y-%m-%d-%H%M%S-%f")
     path = folder / f"run-{stamp}.json"
     path.write_text(json.dumps({"format": FORMAT, "game": __version__, **data}, indent=1), encoding="utf-8")
-    for old in list_runs(folder)[:-KEEP]:
+    for old in [p for p in list_runs(folder) if not is_kept(p)][:-KEEP]:
         old.unlink(missing_ok=True)
     return path
 
@@ -81,6 +82,26 @@ def save(folder: Path, data: dict[str, Any], stamp: str | None = None) -> Path:
 def list_runs(folder: Path) -> list[Path]:
     """Recordings in ``folder``, oldest first."""
     return sorted(folder.glob("run-*.json")) if folder.is_dir() else []
+
+
+def is_kept(path: Path) -> bool:
+    """Whether the player chose to keep this run, so it's never deleted to make room."""
+    return path.name.endswith(KEPT)
+
+
+def set_kept(path: Path, keep: bool) -> Path:
+    """Keep a run (or stop keeping it). Returns its new path."""
+    if is_kept(path) == keep:
+        return path
+    stem = path.name[:-len(KEPT)] if is_kept(path) else path.name[:-len(".json")]
+    return path.rename(path.with_name(stem + (KEPT if keep else ".json")))
+
+
+def library(folder: Path, newest: int) -> list[Path]:
+    """Every kept run plus the ``newest`` others, newest first."""
+    runs = list_runs(folder)
+    others = [p for p in runs if not is_kept(p)][-newest:] if newest else []
+    return sorted([p for p in runs if is_kept(p)] + others, key=lambda p: p.name, reverse=True)
 
 
 def describe(path: Path) -> tuple[str, str, str]:

@@ -48,7 +48,7 @@ def test_a_bad_pick_asks_again(tmp_path):
     Game(Diver(["Neo_01", "g", "8"], autopilot=True), tmp_path / "save.db", seed=3, missions=[]).run()
     io = ScriptedIO(["r", "9", "b", "8"])
     Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
-    assert "Pick 1-1, optionally with 'slow' or 'fast', or 'b' to go back." in text(io)
+    assert "Pick 1-1 (add 'slow' or 'fast'), 'k N' to keep one, or 'b'." in text(io)
 
 
 def test_describe_reads_each_kind_and_survives_damage(tmp_path):
@@ -77,7 +77,7 @@ def test_a_speed_can_follow_the_number(tmp_path):
     io = ScriptedIO(["r", "1 warp", "1 fast", "", "8"])
     Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
     out = text(io)
-    assert "'2 slow' or '2 fast'" in out and "optionally with 'slow' or 'fast'" in out
+    assert "'2 slow' or '2 fast' sets the speed." in out and "(add 'slow' or 'fast')" in out
     assert "Replay finished." in out
 
 
@@ -88,3 +88,39 @@ def test_slow_types_letters_out(tmp_path, monkeypatch):
     Game(ScriptedIO(["r", "1 slow", "", "8"]), tmp_path / "save.db", seed=3, missions=[]).run()
     from cyberheist.core.game import REPLAY_SPEEDS
     assert seen == [REPLAY_SPEEDS["slow"]]
+
+
+def fake_runs(folder, n):
+    for i in range(n):
+        recording.save(folder, {"kind": "daily", "day": "2026-12-01", "difficulty": "normal", "seed": i,
+                                "inputs": [], "summary": {"success": True}, "score": i},
+                       stamp=f"2026-12-{1 + i // 24:02d}-{i % 24:02d}0000-000001")
+
+
+def test_kept_runs_survive_pruning(tmp_path):
+    folder = tmp_path / "replays"
+    fake_runs(folder, 3)
+    oldest = recording.list_runs(folder)[0]
+    kept = recording.set_kept(oldest, True)
+    assert recording.is_kept(kept) and not oldest.exists()
+    fake_runs(folder, 30)                                        # well past KEEP
+    runs = recording.list_runs(folder)
+    assert kept in runs and len(runs) == recording.KEEP + 1
+    assert recording.library(folder, 5)[-1] == kept and len(recording.library(folder, 5)) == 6
+    back = recording.set_kept(kept, False)
+    assert back.name.endswith("-000001.json") and not recording.is_kept(back)
+    assert recording.set_kept(back, False) == back               # no change asked, none made
+
+
+def test_k_keeps_a_run_from_the_library(tmp_path):
+    Game(Diver(["Neo_01", "g", "8"], autopilot=True), tmp_path / "save.db", seed=3, missions=[]).run()
+    io = ScriptedIO(["r", "k 1", "k 9", "b", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    out = text(io)
+    assert "Run 01 kept: it won't be deleted to make room." in out and "01*" in out
+    assert "Pick 1-1" in out
+    assert recording.is_kept(recording.list_runs(tmp_path / "replays")[0])
+    io = ScriptedIO(["r", "k 1", "b", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    assert "Run 01 is no longer kept" in text(io)
+    assert not recording.is_kept(recording.list_runs(tmp_path / "replays")[0])

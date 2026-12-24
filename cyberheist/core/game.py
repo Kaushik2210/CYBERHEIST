@@ -931,23 +931,42 @@ class Game:
                 self.ui.warn("Couldn't save a recording of this run.")
 
     def replay_library(self) -> None:
-        """The newest recorded runs, newest first; pick one to watch it again."""
-        runs = recording.list_runs(self._replay_folder())[::-1][:REPLAY_LIST]
+        """The newest recorded runs and the kept ones, newest first; pick one to watch it again."""
+        folder = self._replay_folder()
+        runs = recording.library(folder, REPLAY_LIST)
         if not runs:
             self.ui.info("No recorded runs yet. Every mission, daily and gauntlet run is recorded.")
             return
-        rows = [(f"{n:02d}", *recording.describe(path)) for n, path in enumerate(runs, 1)]
-        self.ui.say("RECORDED RUNS (newest first)", "accent")
-        self.ui.table(["#", "WHEN", "RUN", "RESULT"], rows)
-        self.ui.info("Add a speed after the number if you like: '2 slow' or '2 fast'.")
+        show = True
         while True:
-            raw = self.ui.prompt("number to watch, b = back", lambda: "b").strip().lower()
+            if show:
+                rows = [(f"{n:02d}" + ("*" if recording.is_kept(path) else ""), *recording.describe(path))
+                        for n, path in enumerate(runs, 1)]
+                self.ui.say("RECORDED RUNS (newest first)", "accent")
+                self.ui.table(["#", "WHEN", "RUN", "RESULT"], rows)
+                self.ui.info(f"* = kept: never deleted. Only the newest {recording.KEEP} other runs are stored.")
+                self.ui.info("'k 2' keeps run 2 (again to stop). '2 slow' or '2 fast' sets the speed.")
+                show = False
+            raw = self.ui.prompt("number to watch, k N = keep, b = back", lambda: "b").strip().lower()
             if raw in ("b", "back", ""):
                 return
             pick, _, pace = raw.partition(" ")
+            if pick == "k" and pace.strip().isdigit() and 1 <= int(pace) <= len(runs):
+                n = int(pace) - 1
+                keep = not recording.is_kept(runs[n])
+                try:
+                    runs[n] = recording.set_kept(runs[n], keep)
+                except OSError:
+                    self.ui.warn("Couldn't change that recording.")
+                    continue
+                self.ui.ok(f"Run {n + 1:02d} " + ("kept: it won't be deleted to make room." if keep else
+                                                   "is no longer kept; it goes when it's older than "
+                                                   f"the newest {recording.KEEP}."))
+                show = True
+                continue
             if pick.isdigit() and 1 <= int(pick) <= len(runs) and pace.strip() in ("", *REPLAY_SPEEDS):
                 break
-            self.ui.warn(f"Pick 1-{len(runs)}, optionally with 'slow' or 'fast', or 'b' to go back.")
+            self.ui.warn(f"Pick 1-{len(runs)} (add 'slow' or 'fast'), 'k N' to keep one, or 'b'.")
         path = runs[int(pick) - 1]
         speed = REPLAY_SPEEDS[pace.strip() or ("normal" if self.settings.get("animations") else "fast")]
         try:

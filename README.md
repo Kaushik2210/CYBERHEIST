@@ -90,7 +90,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   daily, as practice if the day has passed. You need the same difficulty.
 - **Replay library.** Every run is recorded. `r` in MISSION DATABASE lists your last ten
   (when, what, how it went); pick one to watch it again, optionally slow or fast (`2 slow`).
-  Nothing in your save changes.
+  Only the newest 20 runs are stored, so `k 2` keeps run 2 for good (a kept run is marked
+  `*` and always listed). Nothing in your save changes.
 - **Shortcuts.** The MISSION DATABASE commands also work straight from the main menu:
   `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `w log`, `t` (training), `t w` and `r`.
 - **Coming back.** When you log in, the game says if today's daily is waiting, if your
