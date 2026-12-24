@@ -69,3 +69,17 @@ def test_trend_wording():
     assert _trend(None, 640) == "This week's average: 640."
     assert _trend(700, 700) == "This week's average matches last week's: 700."
     assert _trend(1500, 1200) == "This week's average is down 300 on last week (1,500 to 1,200)."
+
+
+def test_daily_form_compares_with_recent_days(tmp_path):
+    g = Game(ScriptedIO([]), tmp_path / "save.db", seed=1, missions=[])
+    g.load()
+    key = f"{DAILY_KEY}-normal"
+    for back, best in [(1, 500), (2, 700), (10, 600), (40, 9999)]:        # 40 days back is too old
+        day = TODAY - dt.timedelta(days=back)
+        g.save.record_score(key, daily_seed(day), best, 50, 20, day.isoformat())
+    assert g._daily_form(key, TODAY, 720) == "That's 120 above your 28-day average of 600 (3 dailies played)."
+    assert g._daily_form(key, TODAY, 600).startswith("That's right on your 28-day average")
+    assert len("[i] " + g._daily_form(key, TODAY, 123456)) <= 76
+    assert g._daily_form(key, TODAY, 450).startswith("That's 150 below")
+    assert g._daily_form(key, TODAY - dt.timedelta(days=2), 1) is None      # only one day before it

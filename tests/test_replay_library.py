@@ -48,7 +48,7 @@ def test_a_bad_pick_asks_again(tmp_path):
     Game(Diver(["Neo_01", "g", "8"], autopilot=True), tmp_path / "save.db", seed=3, missions=[]).run()
     io = ScriptedIO(["r", "9", "b", "8"])
     Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
-    assert "Pick 1-1, or 'b' to go back." in text(io)
+    assert "Pick 1-1, optionally with 'slow' or 'fast', or 'b' to go back." in text(io)
 
 
 def test_describe_reads_each_kind_and_survives_damage(tmp_path):
@@ -70,3 +70,21 @@ def test_shortcuts_dont_hide_the_menu_help(tmp_path):
     io = ScriptedIO(["Neo_01", "?", "8"])
     Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
     assert "Shortcuts: d = daily" in text(io)
+
+
+def test_a_speed_can_follow_the_number(tmp_path):
+    Game(Diver(["Neo_01", "g", "8"], autopilot=True), tmp_path / "save.db", seed=3, missions=[]).run()
+    io = ScriptedIO(["r", "1 warp", "1 fast", "", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    out = text(io)
+    assert "'2 slow' or '2 fast'" in out and "optionally with 'slow' or 'fast'" in out
+    assert "Replay finished." in out
+
+
+def test_slow_types_letters_out(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(recording, "replay", lambda path, io, speed: seen.append(speed) or {})
+    Game(Diver(["Neo_01", "g", "8"], autopilot=True), tmp_path / "save.db", seed=3, missions=[]).run()
+    Game(ScriptedIO(["r", "1 slow", "", "8"]), tmp_path / "save.db", seed=3, missions=[]).run()
+    from cyberheist.core.game import REPLAY_SPEEDS
+    assert seen == [REPLAY_SPEEDS["slow"]]

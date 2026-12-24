@@ -74,7 +74,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   Clearing the daily on consecutive days builds a streak. Seven days in a row unlocks
   Daily Devotion. `d cal` shows the last four weeks: your best score each day, the days you
   played but never cleared, and the days you missed, with each week's average and whether
-  this week is up or down on last week.
+  this week is up or down on last week. After each daily, the game says how your score
+  compares with your 28-day average.
 - **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
   week pays out. Later runs can still raise your best. Each week has one twist: Heat Wave
@@ -88,7 +89,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   `cyberheist --ghost FILE` (or use "Race a ghost" in the browser). It opens that day's
   daily, as practice if the day has passed. You need the same difficulty.
 - **Replay library.** Every run is recorded. `r` in MISSION DATABASE lists your last ten
-  (when, what, how it went); pick one to watch it again. Nothing in your save changes.
+  (when, what, how it went); pick one to watch it again, optionally slow or fast (`2 slow`).
+  Nothing in your save changes.
 - **Shortcuts.** The MISSION DATABASE commands also work straight from the main menu:
   `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `w log`, `t` (training), `t w` and `r`.
 - **Coming back.** When you log in, the game says if today's daily is waiting, if your

@@ -28,6 +28,8 @@ from cyberheist.systems.statistics import STAGE_KEYS, Statistics
 
 SHORTCUTS = ("d", "g", "w", "t", "r")    # MISSION DATABASE commands that also work at the main menu
 REPLAY_LIST = 10
+REPLAY_SPEEDS = {"slow": 0.06, "normal": 0.01, "fast": 0.0}     # seconds per typed letter
+DAILY_FORM_DAYS, DAILY_FORM_MIN = 28, 3       # the daily score is compared with this many past days
 WEEKLY_LOG = 8
 
 
@@ -539,6 +541,18 @@ class Game:
                 training.walkthrough(self.ui, seed, self.cfg, stage, difficulty)
                 self.ui.wait()
 
+    def _daily_form(self, key: str, day: dt.date, score: int) -> str | None:
+        """How a daily score compares with your average over the days before it, if you have enough."""
+        first = day - dt.timedelta(days=DAILY_FORM_DAYS)
+        past = [r["best"] for seed, r in self.save.scores_between(
+            key, daily_seed(first), daily_seed(day - dt.timedelta(days=1))).items()]
+        if len(past) < DAILY_FORM_MIN:
+            return None
+        avg = round(sum(past) / len(past))
+        gap = score - avg
+        where = (f"{gap:,} above" if gap > 0 else f"{-gap:,} below" if gap < 0 else "right on")
+        return f"That's {where} your {DAILY_FORM_DAYS}-day average of {avg:,} ({len(past)} dailies played)."
+
     def daily_calendar(self) -> None:
         """The last four weeks of dailies on this difficulty, Monday to Sunday."""
         difficulty = self.settings.get("difficulty")
@@ -792,6 +806,9 @@ class Game:
                                                 r.ticks, r.peak, day.isoformat())
         self.save.note_cleared(f"{DAILY_KEY}-{difficulty}", daily_seed(day), r.success)
         screens.daily_score(self.ui, breakdown, best, new_best)
+        form = self._daily_form(f"{DAILY_KEY}-{difficulty}", day, breakdown.total)
+        if form:
+            self.ui.info(form)
         pl = self.player
         pl.play_ticks += r.ticks
         credits = breakdown.total // 10
@@ -922,16 +939,19 @@ class Game:
         rows = [(f"{n:02d}", *recording.describe(path)) for n, path in enumerate(runs, 1)]
         self.ui.say("RECORDED RUNS (newest first)", "accent")
         self.ui.table(["#", "WHEN", "RUN", "RESULT"], rows)
+        self.ui.info("Add a speed after the number if you like: '2 slow' or '2 fast'.")
         while True:
             raw = self.ui.prompt("number to watch, b = back", lambda: "b").strip().lower()
             if raw in ("b", "back", ""):
                 return
-            if raw.isdigit() and 1 <= int(raw) <= len(runs):
+            pick, _, pace = raw.partition(" ")
+            if pick.isdigit() and 1 <= int(pick) <= len(runs) and pace.strip() in ("", *REPLAY_SPEEDS):
                 break
-            self.ui.warn(f"Pick 1-{len(runs)}, or 'b' to go back.")
-        path = runs[int(raw) - 1]
+            self.ui.warn(f"Pick 1-{len(runs)}, optionally with 'slow' or 'fast', or 'b' to go back.")
+        path = runs[int(pick) - 1]
+        speed = REPLAY_SPEEDS[pace.strip() or ("normal" if self.settings.get("animations") else "fast")]
         try:
-            recording.replay(path, self.ui.io, 0.01 if self.settings.get("animations") else 0.0)
+            recording.replay(path, self.ui.io, speed)
         except (ValueError, KeyError, TypeError) as exc:
             self.ui.warn(f"{path.name} can't be replayed: {exc}")
             return

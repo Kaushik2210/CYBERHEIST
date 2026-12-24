@@ -6,6 +6,11 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Daily form:** after a daily, a line compares your score with your average over the
+  last 28 days (once you have played three of them).
+- **Replay speed:** in the replay library, `2 slow` or `2 fast` picks how fast the run plays.
+
 ## [0.9.1] - 2026-12-24
 
 ### Added
