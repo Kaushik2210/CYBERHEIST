@@ -6,6 +6,8 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
 ### Added
 - **Weak-spot drills:** `t w` in MISSION DATABASE drills the challenge you do worst at,
   starting on Easy, stepping up a level after each clear and back down after a miss.
@@ -246,7 +248,8 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
-[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.9.0
 [0.8.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.8.1
 [0.8.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.8.0
 [0.7.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.7.0
