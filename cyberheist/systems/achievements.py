@@ -23,20 +23,20 @@ ACHIEVEMENTS: tuple[Achievement, ...] = (
     Achievement("ghost_mode", "Ghost Mode", "Complete a mission with zero detection.", "ghost_runs", 1),
     Achievement("cipher_master", "Cipher Master", "Solve 10 encryption puzzles.", "ciphers_solved", 10),
     Achievement("speed_demon", "Speed Demon", "Beat a mission's par ticks.", "speed_runs", 1),
-    Achievement("digital_phantom", "Digital Phantom", "Complete five missions in a row without failing.",
+    Achievement("digital_phantom", "Digital Phantom", "Complete five missions in a row.",
                 "best_streak", 5),
     Achievement("market_regular", "Black Market Regular", "Buy five items.", "items_bought", 5),
     Achievement("zero_day_legend", "Zero Day Legend", "Complete mission 10.", "mission10_clears", 1),
     Achievement("deep_diver", "Deep Diver", "Clear depth 10 in the gauntlet.", "gauntlet_best_depth", 10),
-    Achievement("daily_devotion", "Daily Devotion", "Clear the daily challenge 7 days in a row.",
+    Achievement("daily_devotion", "Daily Devotion", "Clear the daily 7 days in a row.",
                 "best_daily_streak", 7),
-    Achievement("polymath", "Polymath", "Clear at least one stage of every challenge type.",
+    Achievement("polymath", "Polymath", "Clear a stage of every challenge type.",
                 "challenge_types_cleared", len(STAGE_KEYS)),
     *(Achievement(f"{kind}_adept", f"{kind.title()} Adept", f"Clear 25 {kind} stages.", key, 25)
       for kind, key in STAGE_KEYS.items()),
     *(Achievement(f"{twist}_survivor", f"{name} Survivor", f"Reach depth {TWIST_GOAL} in a {name} week.",
                   f"twist_{twist}_depth", TWIST_GOAL) for twist, name in TWISTS.items()),
-    Achievement("all_weathers", "All Weathers", f"Reach depth {TWIST_GOAL} under all four weekly twists.",
+    Achievement("all_weathers", "All Weathers", f"Reach depth {TWIST_GOAL} under all four twists.",
                 "twists_weathered", len(TWISTS)),
 )
 BY_ID = {a.aid: a for a in ACHIEVEMENTS}
@@ -71,6 +71,12 @@ class AchievementTracker:
             status = "UNLOCKED" if a.aid in self.unlocked else "locked"
             out.append((status, a.name, f"{cur}/{tgt}", a.desc))
         return out
+
+    def next_up(self, stats: Statistics, n: int = 3) -> list[tuple[Achievement, int, int]]:
+        """The ``n`` locked achievements closest to unlocking (by share of the target), with progress."""
+        locked = [(a, *self.progress(a, stats)) for a in ACHIEVEMENTS if a.aid not in self.unlocked]
+        started = [x for x in locked if x[1] > 0]
+        return sorted(started, key=lambda x: -x[1] / x[2])[:n]
 
     def to_rows(self) -> dict[str, str]:
         """Copy for saving."""

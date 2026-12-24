@@ -38,6 +38,16 @@ def card(label: str, difficulty: str, score: int, cleared: int, peak: float, tot
     return f"{text}\nPlay it: {link}" if link else text
 
 
+def profile_card(alias: str, level: int, title: str, unlocked: int, total: int, streak: int,
+                 best_streak: int, depth: int, unicode: bool = True) -> str:
+    """A short profile summary to paste into a chat. No save data beyond these numbers."""
+    dot = "·" if unicode else "-"
+    return (f"CYBERHEIST hacker {alias} {dot} level {level} {title}\n"
+            f"{unlocked}/{total} achievements {dot} daily streak {streak} (best {best_streak}) "
+            f"{dot} deepest gauntlet {depth}\n"
+            f"Play it: {PLAY_URL}")
+
+
 def _commands() -> list[tuple[list[str], str]]:
     if sys.platform == "win32":
         return [(["clip"], "utf-16")]
@@ -52,12 +62,15 @@ def osc52(text: str) -> str:
     return "\x1b]52;c;" + base64.b64encode(text.encode("utf-8")).decode("ascii") + "\x1b\\"
 
 
-def copy(text: str) -> bool:
-    """Put ``text`` on the clipboard. Returns False if no clipboard tool worked."""
-    if sys.platform == "emscripten":                    # the browser version: the page does the copy
+def copy(text: str) -> bool | None:
+    """Put ``text`` on the clipboard. Returns False if no clipboard tool worked.
+
+    In the browser version it returns None: the page does the copy and says itself whether it worked.
+    """
+    if sys.platform == "emscripten":
         sys.stdout.write(osc52(text))
         sys.stdout.flush()
-        return True
+        return None
     for cmd, encoding in _commands():
         try:
             subprocess.run(cmd, input=text.encode(encoding), check=True, timeout=5, capture_output=True)

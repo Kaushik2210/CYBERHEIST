@@ -145,6 +145,7 @@ class Game:
                 self.register()
             else:
                 self.ui.ok(f"Welcome back, {self.player.alias}.")
+                self._briefing()
             if self.ghost_path:
                 self._load_ghost()
             if self.start:
@@ -384,14 +385,35 @@ class Game:
         screens.profile(self.ui, self.player, self.cfg, self.inventory)
         screens.statistics(self.ui, self.stats)
         while True:
-            raw = self.ui.prompt("profile (s = save now, b = back)").lower()
-            if raw == "s":
+            raw = self.ui.prompt("profile (s = save now, c = copy a profile card, b = back)").lower()
+            if raw == "c":
+                self._copy_profile_card()
+            elif raw == "s":
                 self.persist()
                 self.ui.ok("Game saved.")
             elif raw in ("b", "back", ""):
                 return
             else:
-                self.ui.info("Type 's' to save now or 'b' to go back.")
+                self.ui.info("Type 's' to save now, 'c' to copy a profile card or 'b' to go back.")
+
+    def _copy_profile_card(self) -> None:
+        from cyberheist.systems import share
+        from cyberheist.systems.achievements import ACHIEVEMENTS
+        pl, today = self.player, self.today()
+        text = share.profile_card(pl.alias, pl.level, pl.title(self.cfg["progression"]["level_titles"]),
+                                  len(self.tracker.unlocked), len(ACHIEVEMENTS), self.stats.daily_streak_on(today),
+                                  int(self.stats["best_daily_streak"]), int(self.stats["gauntlet_best_depth"]),
+                                  unicode=self.ui.theme.unicode)
+        screens.share_card(self.ui, text, "YOUR PROFILE CARD", "Only these numbers: nothing else from your save.")
+        self._report_copy(share.copy(text), "Profile card copied to the clipboard.")
+
+    def _report_copy(self, result: bool | None, done: str) -> None:
+        if result is None:
+            self.ui.info("Copying it: the note under the terminal says if the browser allowed it.")
+        elif result:
+            self.ui.ok(done)
+        else:
+            self.ui.warn("Couldn't reach the clipboard. Select the card and copy it yourself.")
 
     def achievements(self) -> None:
         """Achievement list."""
@@ -633,15 +655,26 @@ class Game:
         finally:
             self.save.close()
 
+    def _briefing(self) -> None:
+        """One or two lines on what's waiting today, said once when a returning player logs in."""
+        difficulty, today = self.settings.get("difficulty"), self.today()
+        daily = self.save.get_score(f"{DAILY_KEY}-{difficulty}", daily_seed(today))
+        streak = self.stats.daily_streak_on(today)
+        cleared_today = self.stats["last_daily_day"] == today.toordinal()
+        if streak and not cleared_today:
+            self.ui.warn(f"Clear today's daily ('d' in MISSION DATABASE) to keep your {streak}-day streak.")
+        elif daily is None:
+            self.ui.info("Today's daily is waiting: 'd' in MISSION DATABASE.")
+        if self.save.get_score(f"{gauntlet.WEEKLY_KEY}-{difficulty}", gauntlet.week_key(today)) is None:
+            mod = gauntlet.MODIFIERS[gauntlet.weekly_modifier(today)]
+            self.ui.info(f"This week's gauntlet is a {mod.name} week: 'w' in MISSION DATABASE.")
+
     def offer_share(self, text: str) -> None:
         """Show the share card; 'c' copies it to the clipboard."""
         from cyberheist.systems import share
         screens.share_card(self.ui, text)
         if self.ui.prompt("c = copy share card, ENTER = continue", lambda: "").lower() == "c":
-            if share.copy(text):
-                self.ui.ok("Copied to the clipboard.")
-            else:
-                self.ui.warn("Couldn't reach the clipboard. Select the card and copy it yourself.")
+            self._report_copy(share.copy(text), "Copied to the clipboard.")
 
     def play_daily(self, past: dt.date | None = None) -> None:
         """Play today's daily challenge and keep the best score per day and difficulty.

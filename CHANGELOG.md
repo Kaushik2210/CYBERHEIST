@@ -19,8 +19,15 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 - **Daily calendar:** `d cal` in MISSION DATABASE shows the last four weeks of dailies: your
   best score each day, days you played but never cleared, and days you missed.
 
+- **Login briefing:** returning players hear whether today's daily is waiting, whether their
+  daily streak needs today's clear, and this week's gauntlet twist.
+- **NEXT UP:** the achievements screen opens with the three you're closest to unlocking.
+- **Profile card:** `c` in HACKER PROFILE copies a short summary to paste into a chat.
+
 ### Fixed
-- Copying a share card with `c` works in the browser version. It always failed there before,
+- The achievements table and warning lines now fit 80 columns (some were up to 99 wide).
+- Copying a share card with `c` works in the browser version (with a fallback for browsers that
+  refuse the modern clipboard call). It always failed there before,
   because the browser has no clipboard program to run.
 
 ### Changed

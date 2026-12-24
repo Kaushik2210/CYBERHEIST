@@ -148,8 +148,9 @@ class UI:
         self.say(f"[+] {text}", "ok")
 
     def warn(self, text: str) -> None:
-        """Warning line."""
-        self.say(f"[!] {text}", "warn")
+        """Warning line, wrapped like :meth:`info`."""
+        for n, chunk in enumerate(textwrap.wrap(text, 76) or [""]):
+            self.say(f"{'[!] ' if n == 0 else '    '}{chunk}", "warn")
 
     def error(self, text: str) -> None:
         """Error line."""

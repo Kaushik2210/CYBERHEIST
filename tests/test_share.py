@@ -130,7 +130,7 @@ def test_the_browser_copies_with_osc52(monkeypatch, capsys):
     import base64
     from cyberheist.systems import share
     monkeypatch.setattr(share.sys, "platform", "emscripten")
-    assert share.copy("CYBERHEIST daily ✓") is True
+    assert share.copy("CYBERHEIST daily ✓") is None          # the page reports the result
     out = capsys.readouterr().out
     assert out.startswith("\x1b]52;c;") and out.endswith("\x1b\\")
     assert base64.b64decode(out[7:-2]).decode("utf-8") == "CYBERHEIST daily ✓"

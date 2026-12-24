@@ -211,9 +211,26 @@
     const b64 = data.slice(data.indexOf(";") + 1);
     try {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-      navigator.clipboard.writeText(new TextDecoder().decode(bytes)).then(
-        () => showNotice("Share card copied. Paste it anywhere."),
-        () => showNotice("The browser didn't allow copying. Select the card and copy it yourself."));
+      const text = new TextDecoder().decode(bytes);
+      const done = () => showNotice("Copied. Paste it anywhere.");
+      const refused = () => showNotice("The browser didn't allow copying. Select the card and copy it yourself.");
+      // Older copy command: some browsers allow it right after a key press when writeText is refused.
+      const fallback = () => {
+        const box = document.createElement("textarea");
+        box.value = text;
+        box.setAttribute("readonly", "");
+        box.style.position = "fixed";
+        box.style.opacity = "0";
+        document.body.appendChild(box);
+        box.select();
+        let ok = false;
+        try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+        box.remove();
+        term.focus();
+        if (ok) done(); else refused();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
     } catch (e) { showNotice("Couldn't copy that. Select the card and copy it yourself."); }
     return true;
   });

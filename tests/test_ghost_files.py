@@ -22,7 +22,7 @@ def friends_run(tmp_path):
 def race(tmp_path, ghost, today=DAY, inputs=("Bob_01", "8")):
     io = ScriptedIO(list(inputs), autopilot=True)
     Game(io, tmp_path / "b" / "save.db", seed=9, missions=[], today=lambda: today, ghost=ghost).run()
-    return io.text()
+    return " ".join(io.text().replace("\n    ", " ").split(" "))   # undo the 80-column wrapping
 
 
 def test_racing_a_friends_daily_opens_it_and_compares_every_stage(tmp_path):

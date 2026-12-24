@@ -73,7 +73,19 @@ def statistics(ui: UI, stats: Any) -> None:
 
 def achievements(ui: UI, tracker: Any, stats: Any) -> None:
     """Achievement list with progress."""
-    rows = [(ui.paint(s, "ok" if s == "UNLOCKED" else "muted"), n, p, d) for s, n, p, d in tracker.rows(stats)]
+    rows = [(ui.paint("done", "ok") if s == "UNLOCKED" else ui.paint("-", "muted"), n, p, d)
+            for s, n, p, d in tracker.rows(stats)]
+    done = sum(1 for r in tracker.rows(stats) if r[0] == "UNLOCKED")
+    ui.say(f"ACHIEVEMENTS: {done} of {len(rows)} unlocked", "accent")
+    nxt = tracker.next_up(stats)
+    if nxt:
+        lines: list[str] = []
+        for a, cur, tgt in nxt:
+            if ui.plain:
+                lines.append(f"{a.name}: {cur} of {tgt}. {a.desc}")
+            else:
+                lines += [f"{a.name:<22}{cur:>4}/{tgt:<4} {ui.bar(cur, tgt, 20)}", f"  {a.desc}"]
+        ui.box("NEXT UP", lines, role="info")
     ui.table(["STATUS", "ACHIEVEMENT", "PROGRESS", "HOW"], rows)
 
 
@@ -247,7 +259,7 @@ def first_time_tip(ui: UI, kind: str) -> None:
                role="warn")
 
 
-def share_card(ui: UI, text: str) -> None:
-    """The paste-ready card after a daily or weekly run."""
-    ui.box("SHARE YOUR RUN", text.splitlines() + ["", ui.paint("Spoiler-free: it shows how far you got, not how.",
-                                                                 "dim")], role="accent")
+def share_card(ui: UI, text: str, title: str = "SHARE YOUR RUN",
+               note: str = "Spoiler-free: it shows how far you got, not how.") -> None:
+    """The paste-ready card after a daily or weekly run (or a profile card)."""
+    ui.box(title, text.splitlines() + ["", ui.paint(note, "dim")], role="accent")
