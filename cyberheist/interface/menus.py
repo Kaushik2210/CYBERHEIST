@@ -10,8 +10,13 @@ class Menu:
     """A numbered list of (key, label) options."""
 
     def __init__(self, title: str, options: Sequence[tuple[str, str]], help_text: str = "",
-                 allow_back: bool = True) -> None:
-        """Create a menu. ``options`` are (key, label) pairs shown as 01, 02, ..."""
+                 allow_back: bool = True, shortcuts: Sequence[str] = ()) -> None:
+        """Create a menu. ``options`` are (key, label) pairs shown as 01, 02, ...
+
+        ``shortcuts`` are command words (like ``d`` or ``g``): typing one, alone or with an argument,
+        returns ``"cmd:"`` plus what was typed, for the caller to run.
+        """
+        self.shortcuts = tuple(shortcuts)
         self.title = title
         self.options = list(options)
         self.help_text = help_text or "Type an option number. 'b' goes back."
@@ -52,4 +57,6 @@ class Menu:
             key = self.resolve(raw)
             if key is not None:
                 return key
+            if raw.lower().partition(" ")[0] in self.shortcuts:
+                return "cmd:" + raw
             ui.warn(f"Pick 1-{len(self.options)}" + (", or 'b' to go back." if self.allow_back else "."))

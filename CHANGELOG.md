@@ -6,6 +6,12 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Replay library:** `r` in MISSION DATABASE lists your ten newest recorded runs and plays
+  the one you pick, without leaving the game.
+- **Main-menu shortcuts:** `d`, `d cal`, `g`, `w`, `t`, `t w` and `r` work straight from the
+  main menu. `?` there lists them.
+
 ## [0.9.0] - 2026-12-24
 
 ### Added

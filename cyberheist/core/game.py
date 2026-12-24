@@ -26,6 +26,8 @@ from cyberheist.systems.black_market import BlackMarket
 from cyberheist.systems.inventory import Inventory
 from cyberheist.systems.statistics import STAGE_KEYS, Statistics
 
+SHORTCUTS = ("d", "g", "w", "t", "r")    # MISSION DATABASE commands that also work at the main menu
+REPLAY_LIST = 10
 MAIN_OPTIONS = [
     ("new", "NEW GAME"), ("continue", "CONTINUE OPERATION"), ("database", "MISSION DATABASE"),
     ("market", "BLACK MARKET"), ("profile", "HACKER PROFILE"), ("achievements", "ACHIEVEMENTS"),
@@ -222,7 +224,12 @@ class Game:
     # -- main menu -----------------------------------------------------------------
     def main_menu(self) -> None:
         """Show the main menu once and run the chosen option."""
-        choice = Menu("MAIN MENU", MAIN_OPTIONS, allow_back=False).choose(self.ui)
+        choice = Menu("MAIN MENU", MAIN_OPTIONS, allow_back=False, shortcuts=SHORTCUTS,
+                      help_text="Type an option number. Shortcuts: d = daily, d cal = calendar, g = gauntlet, "
+                                "w = weekly, t = training, t w = weak spot, r = replays.").choose(self.ui)
+        if choice and choice.startswith("cmd:"):
+            self.database_command(choice[4:])
+            return
         {"new": self.new_game, "continue": self.continue_operation, "database": self.mission_database,
          "market": self.black_market, "profile": self.hacker_profile, "achievements": self.achievements,
          "settings": self.settings_menu, "exit": self.exit}[choice or "exit"]()
@@ -290,6 +297,9 @@ class Game:
         if raw.lower() in ("b", "back", ""):
             return "back"
         verb, _, arg = raw.lower().partition(" ")
+        if verb == "r" and not arg:
+            self.replay_library()
+            return "again"
         if verb == "t" and arg.strip() in ("", "w"):
             if arg.strip() == "w":
                 self.weak_spot_drills()
@@ -332,6 +342,7 @@ class Game:
             self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
             self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
             self.ui.info("t w: drill your weak spot, starting easy and getting harder as you clear.")
+            self.ui.info("r: your recorded runs. Pick one to watch it again.")
             return "again"
         m = next((x for x in self.missions if raw.isdigit() and x.mid == int(raw)), None)
         if m is None:
@@ -858,6 +869,35 @@ class Game:
                 recording.save(self._replay_folder(), data)
             except OSError:
                 self.ui.warn("Couldn't save a recording of this run.")
+
+    def replay_library(self) -> None:
+        """The newest recorded runs, newest first; pick one to watch it again."""
+        runs = recording.list_runs(self._replay_folder())[::-1][:REPLAY_LIST]
+        if not runs:
+            self.ui.info("No recorded runs yet. Every mission, daily and gauntlet run is recorded.")
+            return
+        rows = [(f"{n:02d}", *recording.describe(path)) for n, path in enumerate(runs, 1)]
+        self.ui.say("RECORDED RUNS (newest first)", "accent")
+        self.ui.table(["#", "WHEN", "RUN", "RESULT"], rows)
+        while True:
+            raw = self.ui.prompt("number to watch, b = back", lambda: "b").strip().lower()
+            if raw in ("b", "back", ""):
+                return
+            if raw.isdigit() and 1 <= int(raw) <= len(runs):
+                break
+            self.ui.warn(f"Pick 1-{len(runs)}, or 'b' to go back.")
+        path = runs[int(raw) - 1]
+        try:
+            recording.replay(path, self.ui.io, 0.01 if self.settings.get("animations") else 0.0)
+        except (ValueError, KeyError, TypeError) as exc:
+            self.ui.warn(f"{path.name} can't be replayed: {exc}")
+            return
+        except KeyboardInterrupt:
+            self.ui.blank()
+            self.ui.info("Replay stopped.")
+            return
+        self.ui.ok("Replay finished. Nothing in your save changed.")
+        self.ui.wait()
 
     def _replay_folder(self) -> Path:
         """Where recorded runs are kept: a ``replays`` folder next to the save."""

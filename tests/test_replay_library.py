@@ -1,0 +1,72 @@
+"""The replay library ('r') and main-menu shortcuts (d, g, w, t, r)."""
+import re
+
+from cyberheist.core.game import Game
+from cyberheist.interface.ui import ScriptedIO
+from cyberheist.systems import recording
+
+
+class Diver(ScriptedIO):
+    """Autopilot for puzzles; takes perk 2 twice, then cashes out (as in test_recordings)."""
+
+    breaks = 0
+
+    def read(self, prompt, auto=None):
+        if "perk 1-3" in prompt:
+            self.breaks += 1
+            answer = "x" if self.breaks == 3 else "2"
+            self.output.append(f"<{answer}>")
+            return answer
+        return super().read(prompt, auto)
+
+
+def text(io):
+    return re.sub(r"\x1b\[[0-9;]*m", "", io.text())
+
+
+def test_g_at_the_main_menu_starts_a_gauntlet_and_r_replays_it(tmp_path):
+    io = Diver(["Neo_01", "g", "8"], autopilot=True)              # no '3': the shortcut skips the database
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    runs = recording.list_runs(tmp_path / "replays")
+    assert len(runs) == 1 and "MAIN MENU" in text(io)
+
+    io = ScriptedIO(["r", "1", "", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    out = text(io)
+    assert "RECORDED RUNS (newest first)" in out and "Gauntlet seed" in out and "pts" in out
+    assert "REPLAY" in out and "Replay finished. Nothing in your save changed." in out
+    assert max(len(line) for line in out[out.index("RECORDED RUNS"):].splitlines()[:4]) <= 80
+
+
+def test_an_empty_library_says_how_runs_get_there(tmp_path):
+    io = ScriptedIO(["Neo_01", "3", "r", "b", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    assert "No recorded runs yet." in text(io)
+
+
+def test_a_bad_pick_asks_again(tmp_path):
+    Game(Diver(["Neo_01", "g", "8"], autopilot=True), tmp_path / "save.db", seed=3, missions=[]).run()
+    io = ScriptedIO(["r", "9", "b", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    assert "Pick 1-1, or 'b' to go back." in text(io)
+
+
+def test_describe_reads_each_kind_and_survives_damage(tmp_path):
+    folder = tmp_path / "replays"
+    daily = recording.save(folder, {"kind": "daily", "day": "2026-12-23", "difficulty": "normal", "seed": 1,
+                                    "inputs": [], "summary": {"success": True}, "score": 658},
+                           stamp="2026-12-23-143000-000001")
+    mission = recording.save(folder, {"kind": "mission", "difficulty": "hard", "seed": 2, "inputs": [],
+                                      "mission": {"mid": 4, "title": "Cold Storage"}, "summary": {"success": False}},
+                             stamp="2026-12-23-150500-000001")
+    assert recording.describe(daily) == ("2026-12-23 14:30", "Daily 2026-12-23 NORMAL", "cleared, 658 pts")
+    assert recording.describe(mission) == ("2026-12-23 15:05", "Mission 04 Cold Storage", "failed")
+    broken = folder / "run-2026-12-24-090000-000001.json"
+    broken.write_text("{not json", encoding="utf-8")
+    assert recording.describe(broken) == ("2026-12-24 09:00", "(damaged file)", "-")
+
+
+def test_shortcuts_dont_hide_the_menu_help(tmp_path):
+    io = ScriptedIO(["Neo_01", "?", "8"])
+    Game(io, tmp_path / "save.db", seed=3, missions=[]).run()
+    assert "Shortcuts: d = daily" in text(io)

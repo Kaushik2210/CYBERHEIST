@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -80,6 +81,31 @@ def save(folder: Path, data: dict[str, Any], stamp: str | None = None) -> Path:
 def list_runs(folder: Path) -> list[Path]:
     """Recordings in ``folder``, oldest first."""
     return sorted(folder.glob("run-*.json")) if folder.is_dir() else []
+
+
+def describe(path: Path) -> tuple[str, str, str]:
+    """(when, what, result) for the replay list. A file that can't be read says so instead."""
+    m = re.match(r"run-(\d{4}-\d{2}-\d{2})-(\d{2})(\d{2})", path.name)
+    when = f"{m.group(1)} {m.group(2)}:{m.group(3)}" if m else path.name
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        kind, summary = data["kind"], data.get("summary") or {}
+        level = str(data.get("difficulty", "")).upper()
+        if kind == "daily":
+            what = f"Daily {data.get('day', '?')} {level}"
+        elif kind in ("gauntlet", "weekly"):
+            what = f"{kind.title()} seed {data['seed']} {level}"
+        else:
+            mission = data.get("mission") or {}
+            what = f"Mission {int(mission.get('mid', 0)):02d} {mission.get('title', '')}".strip()
+        if kind in ("gauntlet", "weekly"):
+            result = f"depth {summary.get('depth', '?')}, {int(summary.get('score', 0)):,} pts"
+        else:
+            result = ("cleared" if summary.get("success") else "failed") + (
+                f", {int(data['score']):,} pts" if isinstance(data.get("score"), (int, float)) else "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return when, "(damaged file)", "-"
+    return when, what if len(what) <= 34 else what[:31] + "...", result
 
 
 def _same_daily(data: dict[str, Any]) -> bool:

@@ -85,6 +85,10 @@ Captured from real game runs with `python tools/screenshots.py`.
   get their run's `.json` from their `~/.cyberheist/replays` folder and start with
   `cyberheist --ghost FILE` (or use "Race a ghost" in the browser). It opens that day's
   daily, as practice if the day has passed. You need the same difficulty.
+- **Replay library.** Every run is recorded. `r` in MISSION DATABASE lists your last ten
+  (when, what, how it went); pick one to watch it again. Nothing in your save changes.
+- **Shortcuts.** The MISSION DATABASE commands also work straight from the main menu:
+  `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `t` (training), `t w` and `r`.
 - **Coming back.** When you log in, the game says if today's daily is waiting, if your
   daily streak needs today's clear to survive, and what this week's gauntlet twist is.
   ACHIEVEMENTS opens with the three you're closest to. In HACKER PROFILE, `c` copies a
