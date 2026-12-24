@@ -78,6 +78,17 @@ class AchievementTracker:
         started = [x for x in locked if x[1] > 0]
         return sorted(started, key=lambda x: -x[1] / x[2])[:n]
 
+    def snapshot(self, stats: Statistics) -> dict[str, int]:
+        """Progress on every achievement now, to compare against after a run."""
+        return {a.aid: self.progress(a, stats)[0] for a in ACHIEVEMENTS}
+
+    def closer(self, before: dict[str, int], stats: Statistics,
+               n: int = 2) -> list[tuple[Achievement, int, int]]:
+        """Locked achievements that moved since ``before`` and are at least half done, closest first."""
+        moved = [(a, *self.progress(a, stats)) for a in ACHIEVEMENTS if a.aid not in self.unlocked]
+        moved = [x for x in moved if x[1] > before.get(x[0].aid, 0) and 2 * x[1] >= x[2]]
+        return sorted(moved, key=lambda x: -x[1] / x[2])[:n]
+
     def to_rows(self) -> dict[str, str]:
         """Copy for saving."""
         return dict(self.unlocked)

@@ -99,6 +99,7 @@ class Game:
         self.inventory = Inventory(self.cfg["items"], self.cfg["max_equipped"])
         self.stats = Statistics()
         self.tracker = AchievementTracker()
+        self._seen = self.tracker.snapshot(self.stats)      # achievement progress at the last check
         self.progress: dict[int, dict[str, Any]] = {}
         self.market = BlackMarket(self.cfg["items"])
         self.ui = self._build_ui()
@@ -128,6 +129,7 @@ class Game:
         self.inventory = Inventory(self.cfg["items"], self.cfg["max_equipped"], self.save.load_inventory())
         self.stats = Statistics(self.save.load_statistics())
         self.tracker = AchievementTracker(self.save.load_achievements())
+        self._seen = self.tracker.snapshot(self.stats)
         self.progress = self.save.load_missions()
         self._ensure_progress()
 
@@ -257,6 +259,7 @@ class Game:
         self.player = None
         self.inventory = Inventory(self.cfg["items"], self.cfg["max_equipped"])
         self.stats, self.tracker, self.progress = Statistics(), AchievementTracker(), {}
+        self._seen = self.tracker.snapshot(self.stats)
         self._ensure_progress()
         self.register()
         if self.missions:
@@ -966,3 +969,7 @@ class Game:
         if new:
             notify(self.ui, new)
             self.persist()
+        closer = self.tracker.closer(self._seen, self.stats)
+        if closer:
+            self.ui.info("Closer: " + ", ".join(f"{a.name} {cur}/{tgt}" for a, cur, tgt in closer) + ".")
+        self._seen = self.tracker.snapshot(self.stats)

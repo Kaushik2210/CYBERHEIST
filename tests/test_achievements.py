@@ -129,3 +129,34 @@ def test_short_twist_runs_do_not_count():
     stats = Statistics()
     stats.record_gauntlet(9, 100, 50, 0, {}, 0, 0, twist="cold_snap")
     assert stats["twist_cold_snap_depth"] == 9 and stats["twists_weathered"] == 0
+
+
+def test_closer_lists_locked_achievements_that_moved_and_are_half_done():
+    from cyberheist.systems.achievements import BY_ID, AchievementTracker
+    from cyberheist.systems.statistics import Statistics
+    stats, t = Statistics(), AchievementTracker()
+    devotion = BY_ID["daily_devotion"]
+    stats.values[devotion.stat] = 3
+    before = t.snapshot(stats)
+    assert t.closer(before, stats) == []                       # nothing moved
+    stats.values[devotion.stat] = 4
+    assert [(a.aid, cur) for a, cur, _ in t.closer(before, stats)] == [("daily_devotion", 4)]
+    t.unlocked["daily_devotion"] = "now"
+    assert t.closer(before, stats) == []                       # unlocked ones aren't "closer"
+    stats.values[devotion.stat] = 2
+    assert t.closer({"daily_devotion": 1}, stats, n=5) == []   # under half done stays quiet
+
+
+def test_a_run_says_which_achievement_got_closer(tmp_path):
+    import re
+    from cyberheist.core.game import Game
+    from cyberheist.interface.ui import ScriptedIO
+    from cyberheist.systems.achievements import BY_ID
+    io = ScriptedIO([])
+    g = Game(io, tmp_path / "save.db", seed=3, missions=[])
+    g.load()
+    g.stats.values[BY_ID["daily_devotion"].stat] = 5
+    g._seen = g.tracker.snapshot(g.stats)
+    g.stats.values[BY_ID["daily_devotion"].stat] = 6
+    g._achievements()
+    assert "Closer: Daily Devotion 6/7." in re.sub(r"\x1b\[[0-9;]*m", "", io.text())

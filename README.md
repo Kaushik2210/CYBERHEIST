@@ -93,8 +93,10 @@ Captured from real game runs with `python tools/screenshots.py`.
   `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `w log`, `t` (training), `t w` and `r`.
 - **Coming back.** When you log in, the game says if today's daily is waiting, if your
   daily streak needs today's clear to survive, and what this week's gauntlet twist is.
-  ACHIEVEMENTS opens with the three you're closest to. In HACKER PROFILE, `c` copies a
-  short profile card (level, achievements, streaks, deepest gauntlet) to paste anywhere.
+  ACHIEVEMENTS opens with the three you're closest to. After a run, any locked achievement
+  it moved that is now at least half done is named, e.g. "Closer: Polymath 7/8." In HACKER
+  PROFILE, `c` copies a short profile card (level, achievements, streaks, deepest gauntlet)
+  to paste anywhere.
 - **Challenge stats.** HACKER PROFILE lists clear rate, average ticks, wrong guesses and
   hints for each challenge type and names your weak spot. `t w` in MISSION DATABASE drills
   it: the first drill is on Easy, a clear steps up a level and a miss steps back down.
