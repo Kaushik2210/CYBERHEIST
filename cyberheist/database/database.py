@@ -32,6 +32,8 @@ MIGRATIONS: dict[int, str] = {
           );""",
     4: "ALTER TABLE scores ADD COLUMN depth INTEGER NOT NULL DEFAULT 0;",
     5: "ALTER TABLE scores ADD COLUMN build TEXT NOT NULL DEFAULT '';",
+    # 1 = cleared at least once, 0 = played but never cleared, -1 = not known (saves before 0.9).
+    6: "ALTER TABLE scores ADD COLUMN cleared INTEGER NOT NULL DEFAULT -1;",
 }
 LATEST_VERSION = max(MIGRATIONS) if MIGRATIONS else 1
 MISSION_STATUSES = ("locked", "available", "completed")
@@ -337,6 +339,20 @@ class SaveManager:
         rows = self.conn.execute("SELECT * FROM scores WHERE run_key = ? ORDER BY seed DESC LIMIT ?",
                                  (run_key, limit))
         return [dict(r) for r in rows]
+
+    def note_cleared(self, run_key: str, seed: int, cleared: bool) -> None:
+        """Record whether a run was cleared. Once cleared, it stays cleared."""
+        assert self.conn is not None
+        with self.transaction() as conn:
+            conn.execute("UPDATE scores SET cleared = MAX(cleared, ?) WHERE run_key = ? AND seed = ?",
+                         (1 if cleared else 0, run_key, seed))
+
+    def scores_between(self, run_key: str, low: int, high: int) -> dict[int, dict[str, Any]]:
+        """Stored bests for seeds in [low, high], by seed."""
+        assert self.conn is not None
+        rows = self.conn.execute("SELECT * FROM scores WHERE run_key = ? AND seed BETWEEN ? AND ?",
+                                 (run_key, low, high))
+        return {r["seed"]: dict(r) for r in rows}
 
     def get_score(self, run_key: str, seed: int) -> dict[str, Any] | None:
         """The stored best for one run, or None if it was never played."""

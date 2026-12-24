@@ -299,6 +299,9 @@ class Game:
             if not arg:
                 self.play_daily()
                 return "done"
+            if arg.strip() in ("cal", "calendar"):
+                self.daily_calendar()
+                return "again"
             try:
                 day = dt.date.fromisoformat(arg.strip())
             except ValueError:
@@ -323,6 +326,7 @@ class Game:
             self.ui.info("Type a mission number to see its briefing and play it.")
             self.ui.info("d: the daily challenge. Everyone gets the same run; your best is kept.")
             self.ui.info("d DATE: practise a past daily, e.g. 'd 2026-12-01'. No rewards.")
+            self.ui.info("d cal: your last four weeks of dailies: cleared, failed or missed.")
             self.ui.info("g: the gauntlet, an endless run with perks. 'g SEED' practises a seed.")
             self.ui.info("w: the weekly gauntlet. One run for everyone all week; the first run pays.")
             self.ui.info("t: the training range. Practise one challenge; no rewards, no risk.")
@@ -481,6 +485,38 @@ class Game:
             if self.ui.prompt("s = see how the solver clears it, ENTER = back to the range", lambda: "").lower() == "s":
                 training.walkthrough(self.ui, seed, self.cfg, stage, difficulty)
                 self.ui.wait()
+
+    def daily_calendar(self) -> None:
+        """The last four weeks of dailies on this difficulty, Monday to Sunday."""
+        difficulty = self.settings.get("difficulty")
+        today = self.today()
+        start = today - dt.timedelta(days=today.weekday() + 21)
+        days = [start + dt.timedelta(days=i) for i in range(28)]
+        key = f"{DAILY_KEY}-{difficulty}"
+        played = self.save.scores_between(key, daily_seed(days[0]), daily_seed(days[-1]))
+        rows, missed = [], []
+        for week in range(4):
+            cells = []
+            for day in days[week * 7:(week + 1) * 7]:
+                r = played.get(daily_seed(day))
+                if day > today:
+                    cells.append("")
+                elif r is None:
+                    cells.append("-")
+                    missed.append(day)
+                else:
+                    cells.append(f"{r['best']:,}x" if r["cleared"] == 0 else f"{r['best']:,}")
+            rows.append([f"{days[week * 7]:%d %b}"] + cells)
+        self.ui.say(f"DAILY CALENDAR ({difficulty.upper()}): the last four weeks", "accent")
+        self.ui.table(["WEEK OF", "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"], rows)
+        self.ui.info("A number is your best score that day; x means you never cleared it; - is a missed day.")
+        streak = self.stats.daily_streak_on(today)
+        self.ui.info(f"Daily streak: {streak} day{'s' if streak != 1 else ''}. "
+                     f"Best: {int(self.stats['best_daily_streak'])}.")
+        past = [d for d in missed if d != today]
+        if past:
+            self.ui.info(f"Replay a missed day as practice, e.g. 'd {past[-1].isoformat()}'.")
+        self.ui.wait()
 
     def weak_spot_drills(self) -> None:
         """Drills of the challenge the stats call the weak spot, easy first and harder after each clear."""
@@ -667,6 +703,7 @@ class Game:
             return
         best, new_best = self.save.record_score(f"{DAILY_KEY}-{difficulty}", daily_seed(day), breakdown.total,
                                                 r.ticks, r.peak, day.isoformat())
+        self.save.note_cleared(f"{DAILY_KEY}-{difficulty}", daily_seed(day), r.success)
         screens.daily_score(self.ui, breakdown, best, new_best)
         pl = self.player
         pl.play_ticks += r.ticks

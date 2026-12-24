@@ -124,3 +124,13 @@ def test_a_card_can_carry_a_play_link():
     card = share.card("daily 2026-12-09", "normal", score=10, cleared=1, total=5, peak=3,
                       link=share.play_link("daily=2026-12-09"))
     assert card.splitlines()[-1] == "Play it: https://kaushik2210.github.io/CYBERHEIST/?daily=2026-12-09"
+
+
+def test_the_browser_copies_with_osc52(monkeypatch, capsys):
+    import base64
+    from cyberheist.systems import share
+    monkeypatch.setattr(share.sys, "platform", "emscripten")
+    assert share.copy("CYBERHEIST daily ✓") is True
+    out = capsys.readouterr().out
+    assert out.startswith("\x1b]52;c;") and out.endswith("\x1b\\")
+    assert base64.b64decode(out[7:-2]).decode("utf-8") == "CYBERHEIST daily ✓"

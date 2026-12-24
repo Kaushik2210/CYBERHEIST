@@ -205,6 +205,19 @@
   }
   term.onData(handleInput);
 
+  // Share cards: the game asks for a copy with OSC 52 ("ESC ] 52 ; c ; base64 ST"). Copy the
+  // text with the browser's clipboard. If the browser refuses, the card stays on screen to select.
+  term.parser.registerOscHandler(52, (data) => {
+    const b64 = data.slice(data.indexOf(";") + 1);
+    try {
+      const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      navigator.clipboard.writeText(new TextDecoder().decode(bytes)).then(
+        () => showNotice("Share card copied. Paste it anywhere."),
+        () => showNotice("The browser didn't allow copying. Select the card and copy it yourself."));
+    } catch (e) { showNotice("Couldn't copy that. Select the card and copy it yourself."); }
+    return true;
+  });
+
   // The game rings the terminal bell on alarms when Sound is on in its SETTINGS. Browsers have
   // no bell, so play a short, quiet two-tone blip. Audio starts only after a key press or tap.
   let audio = null;

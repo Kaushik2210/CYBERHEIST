@@ -16,6 +16,16 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 - "Play a mission file" in the browser playtests a `.toml` mission (or drop one on the
   terminal).
 - A release now stops if CHANGELOG.md has no dated, filled-in section for its version.
+- **Daily calendar:** `d cal` in MISSION DATABASE shows the last four weeks of dailies: your
+  best score each day, days you played but never cleared, and days you missed.
+
+### Fixed
+- Copying a share card with `c` works in the browser version. It always failed there before,
+  because the browser has no clipboard program to run.
+
+### Changed
+- Saves now record whether each daily was cleared (save format 6). Older saves upgrade on
+  their own, with a backup kept first.
 
 ## [0.8.1] - 2026-12-23
 

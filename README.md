@@ -68,10 +68,12 @@ Captured from real game runs with `python tools/screenshots.py`.
   points for three depths, but detection rises 50% faster meanwhile.
 - **Share cards.** After a daily or weekly run, a spoiler-free card shows how far you got,
   not how, plus a link that opens the same run in the browser version. Press `c` to copy
-  it with your system's clipboard tool. Nothing goes online.
+  it with your system's clipboard tool (in the browser version, the page copies it). Nothing
+  goes online.
 - **Past dailies and streaks.** `d 2026-12-01` replays that day's daily as practice.
   Clearing the daily on consecutive days builds a streak. Seven days in a row unlocks
-  Daily Devotion.
+  Daily Devotion. `d cal` shows the last four weeks: your best score each day, the days you
+  played but never cleared, and the days you missed.
 - **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
   week pays out. Later runs can still raise your best. Each week has one twist: Heat Wave

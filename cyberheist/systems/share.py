@@ -1,10 +1,12 @@
 """Spoiler-free share cards for daily and weekly runs, and copying them to the clipboard.
 
-Copying uses the system's own clipboard command (clip, pbcopy, wl-copy, xclip or xsel).
-Nothing goes over the network.
+Copying uses the system's own clipboard command (clip, pbcopy, wl-copy, xclip or xsel). In the
+browser version there are no commands, so the text goes to the page as a terminal clipboard
+sequence (OSC 52), which the page copies. Nothing goes over the network.
 """
 from __future__ import annotations
 
+import base64
 import subprocess
 import sys
 
@@ -45,8 +47,17 @@ def _commands() -> list[tuple[list[str], str]]:
             (["xsel", "--clipboard", "--input"], "utf-8")]
 
 
+def osc52(text: str) -> str:
+    """The terminal sequence that asks the terminal to put ``text`` on the clipboard."""
+    return "\x1b]52;c;" + base64.b64encode(text.encode("utf-8")).decode("ascii") + "\x1b\\"
+
+
 def copy(text: str) -> bool:
     """Put ``text`` on the clipboard. Returns False if no clipboard tool worked."""
+    if sys.platform == "emscripten":                    # the browser version: the page does the copy
+        sys.stdout.write(osc52(text))
+        sys.stdout.flush()
+        return True
     for cmd, encoding in _commands():
         try:
             subprocess.run(cmd, input=text.encode(encoding), check=True, timeout=5, capture_output=True)
