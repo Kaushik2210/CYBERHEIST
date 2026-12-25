@@ -6,6 +6,8 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-25
+
 ### Added
 - **Daily form:** after a daily, a line compares your score with your average over the
   last 28 days (once you have played three of them).
@@ -279,7 +281,8 @@ yet. The daily challenge is the complete game loop for now.
 - The ten campaign missions are not written.
 - The data-extraction challenge (`challenges/extraction.py`) is not written.
 
-[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/Kaushik2210/CYBERHEIST/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.9.2
 [0.9.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.9.0
 [0.8.1]: https://github.com/Kaushik2210/CYBERHEIST/releases/tag/v0.8.1
