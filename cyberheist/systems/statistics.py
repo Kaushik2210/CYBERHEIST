@@ -217,9 +217,19 @@ class Statistics:
         return (f"Weak spot: {name}. You clear {100 * rate:.0f}% of them with {-neg_wrong:.1f} wrong guesses "
                 f"a try. Drill it with 't w' in the mission database.")
 
-    def dashboard_rows(self) -> list[tuple[str, str]]:
-        """Label/value pairs for the statistics screen."""
+    def training_rows(self) -> list[tuple[str, ...]]:
+        """One row per challenge with a training best: its name, then the best per difficulty ('-' if none)."""
+        rows = []
+        for kind, name in KIND_NAMES.items():
+            bests = [self.training_best(kind, lvl) for lvl in TRAIN_LEVELS]
+            if any(bests):
+                rows.append((name, *(f"{b:.0f}" if b else "-" for b in bests)))
+        return rows
+
+    def dashboard_rows(self, day: dt.date | None = None) -> list[tuple[str, str]]:
+        """Label/value pairs for the statistics screen. With ``day``, a broken daily streak shows as 0."""
         v = self.values
+        daily = self.daily_streak_on(day) if day else int(v["daily_streak"])
         won, tried = int(v["missions_won"]), int(v["missions_attempted"])
         rate = f"{100 * won / tried:.0f}%" if tried else "-"
         return [
@@ -240,7 +250,8 @@ class Statistics:
             ("Total mission ticks", f"{v['ticks_total']:.0f}"),
             ("Credits earned", f"{int(v['credits_earned']):,}"),
             ("Daily runs / best daily score", f"{int(v['daily_runs'])} / {int(v['daily_best'])}"),
-            ("Daily streak / best", f"{int(v['daily_streak'])} / {int(v['best_daily_streak'])}"),
+            ("Daily streak / best", f"{daily} / {int(v['best_daily_streak'])}"),
+            ("Streak shields held", f"{int(v['streak_shields'])} of {SHIELD_MAX}"),
             ("Gauntlet runs / deepest", f"{int(v['gauntlet_runs'])} / {int(v['gauntlet_best_depth'])}"),
         ]
 

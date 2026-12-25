@@ -10,6 +10,12 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 - **Streak shields:** every seven days of daily streak earns a shield (up to two held).
   Each one covers a missed day, so the streak survives when you come back. The login
   briefing says when a shield will be used, and `d cal` shows how many you hold.
+- **Training bests in the profile:** HACKER PROFILE has a table of your fastest training
+  clear for each challenge on each difficulty.
+
+### Fixed
+- HACKER PROFILE showed a broken daily streak as if it were still going. It now shows 0
+  once the streak has lapsed, and lists the streak shields you hold.
 
 ## [0.9.2] - 2026-12-25
 

@@ -438,7 +438,7 @@ class Game:
     def hacker_profile(self) -> None:
         """Profile card and statistics dashboard, with a manual save."""
         screens.profile(self.ui, self.player, self.cfg, self.inventory)
-        screens.statistics(self.ui, self.stats)
+        screens.statistics(self.ui, self.stats, self.today())
         while True:
             raw = self.ui.prompt("profile (s = save now, c = copy a profile card, b = back)").lower()
             if raw == "c":

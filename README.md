@@ -107,6 +107,7 @@ Captured from real game runs with `python tools/screenshots.py`.
 - **Challenge stats.** HACKER PROFILE lists clear rate, average ticks, wrong guesses and
   hints for each challenge type and names your weak spot. `t w` in MISSION DATABASE drills
   it: the first drill is on Easy, a clear steps up a level and a miss steps back down.
+  Under it, TRAINING BESTS lists your fastest drill clear per challenge and difficulty.
 - **Share a run.** The result card shows the run's seed. `g SEED` plays the same stages
   again, or a friend can play them on the same difficulty and game version. A chosen
   seed is practice only: it pays nothing, sets no record and uses no gear.
