@@ -33,6 +33,13 @@ DAILY_FORM_DAYS, DAILY_FORM_MIN = 28, 3       # the daily score is compared with
 WEEKLY_LOG = 8
 
 
+def next_daily(now: dt.datetime) -> str:
+    """When tomorrow's daily unlocks, from ``now`` (local time)."""
+    left = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time()) - now
+    hours, minutes = divmod(max(1, -(-int(left.total_seconds()) // 60)), 60)
+    return f"The next daily unlocks at midnight, in {hours}h {minutes:02d}m."
+
+
 def _trend(last: int | None, now: int | None) -> str:
     """One phrase comparing this week's daily average with last week's."""
     if now is None:
@@ -90,6 +97,7 @@ class Game:
         self.ghost_run: dict[str, Any] | None = None
         self.force_screen_reader = screen_reader
         self.today = today
+        self.now = dt.datetime.now          # for "the next daily unlocks in ..."; tests replace it
         self.cfg = cfg or load_config()
         self.rng = GameRNG(seed)
         self.save = SaveManager(save_path)
@@ -809,6 +817,7 @@ class Game:
         form = self._daily_form(f"{DAILY_KEY}-{difficulty}", day, breakdown.total)
         if form:
             self.ui.info(form)
+        self.ui.info(next_daily(self.now()))
         pl = self.player
         pl.play_ticks += r.ticks
         credits = breakdown.total // 10
@@ -895,6 +904,10 @@ class Game:
                                        r.credits if paid else 0, twist=modifier)
         self.ui.alert()
         screens.gauntlet_result(self.ui, r, seed, xp, practice, new_best, paid=paid, weekly=weekly)
+        if not weekly and not practice and r.depth:
+            place, runs = self.save.rank_of(key, r.score)
+            if runs >= 3:
+                self.ui.info(f"That score ranks #{place} of your {runs} gauntlet seeds on {difficulty.upper()}.")
         if leveled:
             self.ui.ok(f"RANK UP: {pl.level} {pl.title(prog['level_titles'])}")
         self._achievements()

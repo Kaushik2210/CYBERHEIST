@@ -61,7 +61,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   eight depths has one of each challenge type in a shuffled order. Puzzles grow up to a
   ceiling, while detection rises faster at every depth. After each stage, take one of
   three perks (eight in total) or cash out. Getting caught keeps your score but halves
-  the payout. Your top five runs per difficulty are saved. Every permanent perk has a
+  the payout. Your top five runs per difficulty are saved, and once you've played three
+  seeds each run says where it ranks among them. Every permanent perk has a
   cap, and a test checks that runs end on every difficulty, whichever perk you favour.
 - **Perk builds and Overdrive.** Each gauntlet run's perks appear on its result card and
   on the board, like `DMP3 KEY1`. About one break in four offers **Overdrive**: double
@@ -75,7 +76,7 @@ Captured from real game runs with `python tools/screenshots.py`.
   Daily Devotion. `d cal` shows the last four weeks: your best score each day, the days you
   played but never cleared, and the days you missed, with each week's average and whether
   this week is up or down on last week. After each daily, the game says how your score
-  compares with your 28-day average.
+  compares with your 28-day average and when the next daily unlocks.
 - **The weekly gauntlet.** Press `w` in MISSION DATABASE. Everyone on a difficulty gets
   the same gauntlet run from Monday to Sunday, with its own board. The first run each
   week pays out. Later runs can still raise your best. Each week has one twist: Heat Wave

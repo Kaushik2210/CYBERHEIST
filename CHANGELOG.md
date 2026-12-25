@@ -9,6 +9,10 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 ### Added
 - **Daily form:** after a daily, a line compares your score with your average over the
   last 28 days (once you have played three of them).
+- **Gauntlet rank:** after a gauntlet run, once you've played three seeds on a difficulty,
+  a line says where the score ranks, e.g. "That score ranks #3 of your 14 gauntlet seeds."
+- **Next daily countdown:** after a daily, the game says how long until the next one
+  unlocks at midnight, local time.
 - **Keep a run:** `k 2` in the replay library keeps run 2, so it's never deleted to make
   room for new recordings (only the newest 20 are stored). Kept runs are marked `*` and
   always listed; `k 2` again stops keeping it.

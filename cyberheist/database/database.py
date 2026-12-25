@@ -360,6 +360,13 @@ class SaveManager:
         row = self.conn.execute("SELECT * FROM scores WHERE run_key = ? AND seed = ?", (run_key, seed)).fetchone()
         return dict(row) if row else None
 
+    def rank_of(self, run_key: str, score: int) -> tuple[int, int]:
+        """(where ``score`` places among the stored bests for a run type, how many there are)."""
+        assert self.conn is not None
+        above, total = self.conn.execute(
+            "SELECT SUM(best > ?), COUNT(*) FROM scores WHERE run_key = ?", (score, run_key)).fetchone()
+        return int(above or 0) + 1, int(total)
+
     def load_top_scores(self, run_key: str, limit: int = 5) -> list[dict[str, Any]]:
         """Highest scores for a run type, best first."""
         assert self.conn is not None
