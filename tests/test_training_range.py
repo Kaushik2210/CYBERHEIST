@@ -179,3 +179,26 @@ def test_weak_spot_drills_start_easy_and_climb(tmp_path, monkeypatch):
     assert out.index("Level: EASY") < out.index("Level: NORMAL") < out.index("Level: HARD")
     assert "Session over. Cleared: 1 on EASY, 1 on NORMAL, 1 on HARD." in out
     assert levels == ["easy", "normal", "hard"]
+
+
+def test_record_training_keeps_the_fastest_clear():
+    s = Statistics()
+    assert s.training_best("cipher", "normal") == 0
+    assert s.record_training("cipher", "normal", 18) == 0          # first clear: old best was none
+    assert s.record_training("cipher", "normal", 20) is None       # slower: not a best
+    assert s.record_training("cipher", "normal", 18) is None       # a tie isn't a new best
+    assert s.record_training("cipher", "normal", 14) == 18
+    assert s.training_best("cipher", "normal") == 14 and s.training_best("cipher", "hard") == 0
+    assert s.record_training("cipher", "nightmare", 5) is None     # unknown level: ignored
+    assert Statistics(s.to_rows()).training_best("cipher", "normal") == 14
+
+
+def test_a_cleared_drill_sets_a_best_shown_in_the_menu(tmp_path):
+    g, io = run_game(tmp_path, ["Neo_01", "3", "t", "2", "", "b", "b", "8"])
+    text = io.text()
+    best = g.stats.training_best("firewall", "normal")
+    assert best > 0 and "New training best for Firewall on NORMAL" in text
+    assert f"(best {best:g} ticks)" in text and "TRAINING RANGE (NORMAL)" in text
+    g2 = Game(ScriptedIO([]), tmp_path / "save.db", seed=3, missions=[])
+    g2.load()
+    assert g2.stats.training_best("firewall", "normal") == best    # saved

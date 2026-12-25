@@ -33,6 +33,11 @@ DAILY_FORM_DAYS, DAILY_FORM_MIN = 28, 3       # the daily score is compared with
 WEEKLY_LOG = 8
 
 
+def _ticks(n: float) -> str:
+    """'1 tick', '13 ticks', '12.5 ticks'."""
+    return f"{n:g} tick" + ("" if n == 1 else "s")
+
+
 def next_daily(now: dt.datetime) -> str:
     """When tomorrow's daily unlocks, from ``now`` (local time)."""
     left = dt.datetime.combine(now.date() + dt.timedelta(days=1), dt.time()) - now
@@ -533,21 +538,41 @@ class Game:
     def training_range(self) -> None:
         """Practise one challenge type: no rewards, no detection failure, no clock."""
         from cyberheist.systems import training
-        options = [(kind, training.LABELS[kind]) for kind in training.TYPES]
-        menu = Menu("TRAINING RANGE", options, "Pick a challenge to practise. Nothing here is saved or paid.")
         while True:
+            difficulty = self.settings.get("difficulty")
+            options = [(kind, training.LABELS[kind] + self._best_note(kind, difficulty)) for kind in training.TYPES]
+            menu = Menu(f"TRAINING RANGE ({difficulty.upper()})", options,
+                        "Pick a challenge to practise. Nothing is paid; only your fastest clears are kept.")
             kind = menu.choose(self.ui)
             if kind is None:
                 return
-            difficulty = self.settings.get("difficulty")
             self._drills = getattr(self, "_drills", 0) + 1
             seed = self.rng.fork(f"training-{self._drills}").seed
             stage = training.stage(kind, GameRNG(seed).fork("drill"))
             log = training.drill(self.ui, seed, self.cfg, stage, difficulty)
-            self.ui.info(("Cleared." if log.cleared else "Not cleared.") + " Practice runs aren't saved.")
+            self.ui.info("Cleared." if log.cleared else "Not cleared.")
+            self._note_training(kind, difficulty, log)
             if self.ui.prompt("s = see how the solver clears it, ENTER = back to the range", lambda: "").lower() == "s":
                 training.walkthrough(self.ui, seed, self.cfg, stage, difficulty)
                 self.ui.wait()
+
+    def _best_note(self, kind: str, level: str) -> str:
+        """' (best 14 ticks)' for a training menu label, or nothing."""
+        best = self.stats.training_best(kind, level)
+        return f"  (best {_ticks(best)})" if best else ""
+
+    def _note_training(self, kind: str, level: str, log: Any) -> None:
+        """Keep a drill's time if it's your fastest clear of that challenge on that difficulty."""
+        if not log.cleared:
+            return
+        old = self.stats.record_training(kind, level, log.ticks)
+        from cyberheist.systems.statistics import KIND_NAMES
+        name = f"{KIND_NAMES.get(kind, kind)} on {level.upper()}"
+        if old is None:
+            self.ui.info(f"{_ticks(log.ticks)}. Your best for {name}: {_ticks(self.stats.training_best(kind, level))}.")
+            return
+        self.ui.ok(f"New training best for {name}: {_ticks(log.ticks)}" + (f" (was {old:g})." if old else "."))
+        self.persist()
 
     def _daily_form(self, key: str, day: dt.date, score: int) -> str | None:
         """How a daily score compares with your average over the days before it, if you have enough."""
@@ -628,7 +653,7 @@ class Game:
         self.ui.box(f"WEAK SPOT: {KIND_NAMES[kind].upper()}",
                     [(self.stats.weak_spot() or "").split(" Drill it")[0], "",
                      "Drills start on EASY. A clear steps up a level and a miss steps back down.",
-                     "Nothing here is saved or paid."], role="info")
+                     "Nothing is paid; only your fastest clears are kept."], role="info")
         level, cleared_on = "easy", {lvl: 0 for lvl in training.LEVELS}
         while True:
             self._drills = getattr(self, "_drills", 0) + 1
@@ -636,6 +661,7 @@ class Game:
             stage = training.stage(kind, GameRNG(seed).fork("drill"))
             self.ui.info(f"Level: {level.upper()}")
             log = training.drill(self.ui, seed, self.cfg, stage, level)
+            self._note_training(kind, level, log)
             if log.cleared:
                 cleared_on[level] += 1
             new = training.next_level(level, log.cleared)

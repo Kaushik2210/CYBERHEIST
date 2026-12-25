@@ -9,6 +9,9 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 ### Added
 - **Daily form:** after a daily, a line compares your score with your average over the
   last 28 days (once you have played three of them).
+- **Training bests:** the training range and weak-spot drills keep your fastest clear of
+  each challenge per difficulty. TRAINING RANGE shows it beside each drill, and a faster
+  clear announces a new best.
 - **Gauntlet rank:** after a gauntlet run, once you've played three seeds on a difficulty,
   a line says where the score ranks, e.g. "That score ranks #3 of your 14 gauntlet seeds."
 - **Next daily countdown:** after a daily, the game says how long until the next one

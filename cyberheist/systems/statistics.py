@@ -26,6 +26,9 @@ KIND_KEYS = tuple(f"kind_{k}_{f}" for k in STAGE_KEYS for f in KIND_FIELDS)
 TWISTS = {"heat_wave": "Heat Wave", "short_fuse": "Short Fuse", "cold_snap": "Cold Snap", "hot_start": "Hot Start"}
 TWIST_KEYS = tuple(f"twist_{t}_depth" for t in TWISTS)
 TWIST_GOAL = 10             # the depth a twist achievement asks for
+# Training range bests: fewest ticks to clear each challenge type per difficulty (0 = none yet).
+TRAIN_LEVELS = ("easy", "normal", "hard")
+TRAIN_KEYS = tuple(f"train_{k}_{lvl}_ticks" for k in STAGE_KEYS for lvl in TRAIN_LEVELS)
 WEAK_MIN_TRIES = 3          # a challenge needs this many attempts before it can be called a weak spot
 
 
@@ -34,7 +37,7 @@ class Statistics:
 
     def __init__(self, rows: Mapping[str, float] | None = None) -> None:
         """Start from saved rows; unknown keys are ignored, missing ones start at zero."""
-        self.values: dict[str, float] = {k: 0.0 for k in KEYS + KIND_KEYS + TWIST_KEYS}
+        self.values: dict[str, float] = {k: 0.0 for k in KEYS + KIND_KEYS + TWIST_KEYS + TRAIN_KEYS}
         for k, v in (rows or {}).items():
             if k in self.values:
                 self.values[k] = max(0.0, float(v))
@@ -45,6 +48,21 @@ class Statistics:
         if key == "challenge_types_cleared":
             return float(sum(1 for k in STAGE_KEYS.values() if self.values[k] > 0))
         return self.values[key]
+
+    def training_best(self, kind: str, level: str) -> float:
+        """Fewest ticks you've cleared this drill in on this difficulty, or 0 if never."""
+        return self.values.get(f"train_{kind}_{level}_ticks", 0.0)
+
+    def record_training(self, kind: str, level: str, ticks: float) -> float | None:
+        """Note a cleared drill. Returns the old best if this beat it (0 if it was the first), else None."""
+        key = f"train_{kind}_{level}_ticks"
+        if key not in self.values or ticks <= 0:
+            return None
+        old = self.values[key]
+        if old and ticks >= old:
+            return None
+        self.values[key] = round(ticks, 1)
+        return old
 
     def bump(self, key: str, amount: float = 1) -> None:
         """Increase a counter."""

@@ -126,8 +126,9 @@ Captured from real game runs with `python tools/screenshots.py`.
   300 for a ghost run. Your best per day and difficulty is saved and shown as a board.
   Daily runs pay out XP and credits based on the score.
 - **Training range.** Press `t` in MISSION DATABASE to practise any one challenge type
-  as often as you like. Nothing is at stake: no detection or time failure, no rewards,
-  nothing saved.
+  as often as you like. Nothing is at stake: no detection or time failure, no rewards.
+  Only your fastest clear of each drill per difficulty is kept; the menu shows it next to
+  the drill, and beating it says so.
 - **"Show me how."** After you lose a campaign mission or a training drill, press `s` and
   the solver replays that same stage on the same seed, explaining its method first. It
   isn't offered on daily, weekly or gauntlet runs, which have score boards.
