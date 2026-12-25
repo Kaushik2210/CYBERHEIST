@@ -21,7 +21,8 @@ def test_spec_achievements_exist():
         "Deep Diver", "Daily Devotion", "Polymath",          # the spec's seven, then additions
         "Cipher Adept", "Firewall Adept", "Password Adept", "Network Adept", "Escape Adept", "Audit Adept",
         "Logic Adept", "Circuit Adept",
-        "Heat Wave Survivor", "Short Fuse Survivor", "Cold Snap Survivor", "Hot Start Survivor", "All Weathers"]
+        "Heat Wave Survivor", "Short Fuse Survivor", "Cold Snap Survivor", "Hot Start Survivor", "All Weathers",
+        "Iron Habit", "Second Wind", "Drill Sergeant"]
 
 
 def test_record_mission_counters():
@@ -160,3 +161,29 @@ def test_a_run_says_which_achievement_got_closer(tmp_path):
     g.stats.values[BY_ID["daily_devotion"].stat] = 6
     g._achievements()
     assert "Closer: Daily Devotion 6/7." in re.sub(r"\x1b\[[0-9;]*m", "", io.text())
+
+
+def test_second_wind_unlocks_when_a_shield_saves_a_streak():
+    import datetime as dt
+    from cyberheist.systems.achievements import AchievementTracker
+    s, t = Statistics(), AchievementTracker()
+    day0 = dt.date(2026, 12, 1)
+    for n in range(7):
+        s.record_daily_clear(day0 + dt.timedelta(days=n))
+    assert "second_wind" not in {a.aid for a in t.evaluate(s)}
+    s.record_daily_clear(day0 + dt.timedelta(days=8))      # day 7 missed, a shield covers it
+    assert s["shields_used"] == 1
+    assert "second_wind" in {a.aid for a in t.evaluate(s)}
+
+
+def test_drill_sergeant_counts_challenge_types_with_a_training_best():
+    from cyberheist.systems.achievements import BY_ID, AchievementTracker
+    from cyberheist.systems.statistics import STAGE_KEYS
+    s, t = Statistics(), AchievementTracker()
+    s.record_training("cipher", "easy", 5)
+    s.record_training("cipher", "hard", 9)                 # the same type twice counts once
+    assert s["training_types"] == 1
+    for kind in list(STAGE_KEYS)[1:]:
+        s.record_training(kind, "normal", 10)
+    assert s["training_types"] == len(STAGE_KEYS)
+    assert BY_ID["drill_sergeant"] in t.evaluate(s)

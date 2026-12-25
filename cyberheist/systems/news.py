@@ -10,6 +10,7 @@ NEWS: dict[str, list[str]] = {
         "Streak shields: every 7 days of daily streak earns one (hold up to 2).",
         "Miss a day and your next daily clear uses a shield to keep the streak.",
         "HACKER PROFILE now has a table of your training bests.",
+        "New achievements: Iron Habit, Second Wind and Drill Sergeant.",
     ],
     "0.9.2": [
         "Training bests: the range keeps your fastest clear of each drill.",

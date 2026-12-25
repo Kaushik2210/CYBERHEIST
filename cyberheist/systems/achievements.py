@@ -38,6 +38,10 @@ ACHIEVEMENTS: tuple[Achievement, ...] = (
                   f"twist_{twist}_depth", TWIST_GOAL) for twist, name in TWISTS.items()),
     Achievement("all_weathers", "All Weathers", f"Reach depth {TWIST_GOAL} under all four twists.",
                 "twists_weathered", len(TWISTS)),
+    Achievement("iron_habit", "Iron Habit", "Clear the daily 30 days in a row.", "best_daily_streak", 30),
+    Achievement("second_wind", "Second Wind", "Save a daily streak with a shield.", "shields_used", 1),
+    Achievement("drill_sergeant", "Drill Sergeant", "Set a training best in every type.",
+                "training_types", len(STAGE_KEYS)),
 )
 BY_ID = {a.aid: a for a in ACHIEVEMENTS}
 

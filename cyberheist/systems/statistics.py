@@ -15,6 +15,7 @@ KEYS = (
     "daily_streak", "best_daily_streak", "last_daily_day", "audits_cleared", "logic_locks_opened", "circuits_routed",
     "seen_version",         # the game version whose "what's new" note was last shown (news.code)
     "streak_shields",       # held shields: each covers one missed day of the daily streak
+    "shields_used",         # shields ever spent keeping a daily streak alive
 )
 SHIELD_EVERY = 7            # a streak earns a shield every this many days
 SHIELD_MAX = 2
@@ -51,6 +52,8 @@ class Statistics:
             return float(sum(1 for k in TWIST_KEYS if self.values[k] >= TWIST_GOAL))
         if key == "challenge_types_cleared":
             return float(sum(1 for k in STAGE_KEYS.values() if self.values[k] > 0))
+        if key == "training_types":
+            return float(sum(1 for k in STAGE_KEYS if any(self.training_best(k, lvl) for lvl in TRAIN_LEVELS)))
         return self.values[key]
 
     def training_best(self, kind: str, level: str) -> float:
@@ -118,6 +121,7 @@ class Statistics:
         if v["last_daily_day"] and 0 <= missed <= v["streak_shields"]:
             used = missed
             v["streak_shields"] -= used
+            v["shields_used"] += used
             v["daily_streak"] += 1
         else:
             v["daily_streak"] = 1

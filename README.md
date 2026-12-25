@@ -140,7 +140,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   what you typed; the last 20 are kept next to your save). `cyberheist --replay last`
   plays the most recent one back exactly as it happened.
 - **Mastery.** An Adept achievement for clearing each challenge type 25 times, and
-  Polymath for clearing all eight.
+  Polymath for clearing all eight. Drill Sergeant asks for a training best in every type,
+  Iron Habit for a 30-day daily streak, and Second Wind for saving one with a shield.
 - **Adaptive difficulty.** Turn it on in SETTINGS. Two failures in a row step the
   difficulty down. Three clean wins in a row (peak detection under 40%) step it up.
 

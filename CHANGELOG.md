@@ -12,6 +12,8 @@ All notable changes to CYBERHEIST are recorded here. The format follows
   briefing says when a shield will be used, and `d cal` shows how many you hold.
 - **Training bests in the profile:** HACKER PROFILE has a table of your fastest training
   clear for each challenge on each difficulty.
+- **Three achievements:** Iron Habit (a 30-day daily streak), Second Wind (save a daily
+  streak with a shield) and Drill Sergeant (a training best in every challenge type).
 
 ### Fixed
 - HACKER PROFILE showed a broken daily streak as if it were still going. It now shows 0

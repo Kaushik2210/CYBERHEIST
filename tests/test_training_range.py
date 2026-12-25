@@ -202,3 +202,28 @@ def test_a_cleared_drill_sets_a_best_shown_in_the_menu(tmp_path):
     g2 = Game(ScriptedIO([]), tmp_path / "save.db", seed=3, missions=[])
     g2.load()
     assert g2.stats.training_best("firewall", "normal") == best    # saved
+
+
+def test_the_last_new_training_type_unlocks_drill_sergeant(tmp_path):
+    import re
+    from cyberheist.core.game import Game
+    from cyberheist.interface.ui import ScriptedIO
+    from cyberheist.systems.statistics import STAGE_KEYS
+    Game(ScriptedIO(["Neo_01", "8"]), tmp_path / "save.db", seed=1, missions=[]).run()
+    g = Game(ScriptedIO([]), tmp_path / "save.db", seed=1, missions=[])
+    g.load()
+    for kind in STAGE_KEYS:
+        if kind != "cipher":
+            g.stats.record_training(kind, "easy", 10)
+    g.persist()
+    g.save.close()
+
+    class Log:
+        cleared, ticks = True, 6.0
+    io = ScriptedIO([])
+    g = Game(io, tmp_path / "save.db", seed=1, missions=[])
+    g.load()
+    g._note_training("cipher", "easy", Log())
+    out = re.sub(r"\x1b\[[0-9;]*m", "", io.text())
+    assert "New training best for Cipher on EASY: 6 ticks." in out
+    assert "Drill Sergeant" in out and "drill_sergeant" in g.tracker.unlocked

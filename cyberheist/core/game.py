@@ -582,6 +582,7 @@ class Game:
             return
         self.ui.ok(f"New training best for {name}: {_ticks(log.ticks)}" + (f" (was {old:g})." if old else "."))
         self.persist()
+        self._achievements()
 
     def _daily_form(self, key: str, day: dt.date, score: int) -> str | None:
         """How a daily score compares with your average over the days before it, if you have enough."""
