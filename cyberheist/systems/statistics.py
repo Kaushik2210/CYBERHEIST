@@ -14,7 +14,10 @@ KEYS = (
     "gauntlet_runs", "gauntlet_best_depth",
     "daily_streak", "best_daily_streak", "last_daily_day", "audits_cleared", "logic_locks_opened", "circuits_routed",
     "seen_version",         # the game version whose "what's new" note was last shown (news.code)
+    "streak_shields",       # held shields: each covers one missed day of the daily streak
 )
+SHIELD_EVERY = 7            # a streak earns a shield every this many days
+SHIELD_MAX = 2
 CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",
               "network": "networks_mapped", "escape": "escapes", "audit": "audits_cleared",
@@ -101,19 +104,39 @@ class Statistics:
             v["fail_streak"] += 1
             v["clean_streak"] = 0
 
-    def record_daily_clear(self, day: dt.date) -> None:
-        """Count a cleared daily toward the streak of consecutive days."""
+    def record_daily_clear(self, day: dt.date) -> tuple[int, bool]:
+        """Count a cleared daily toward the streak of consecutive days.
+
+        Missed days are covered by held shields, one each, if there are enough. Returns (shields
+        used, whether this clear earned one).
+        """
         v, today = self.values, day.toordinal()
         if v["last_daily_day"] == today:
-            return
-        v["daily_streak"] = v["daily_streak"] + 1 if v["last_daily_day"] == today - 1 else 1
+            return 0, False
+        missed = today - int(v["last_daily_day"]) - 1
+        used = 0
+        if v["last_daily_day"] and 0 <= missed <= v["streak_shields"]:
+            used = missed
+            v["streak_shields"] -= used
+            v["daily_streak"] += 1
+        else:
+            v["daily_streak"] = 1
         v["last_daily_day"] = today
         v["best_daily_streak"] = max(v["best_daily_streak"], v["daily_streak"])
+        earned = v["daily_streak"] % SHIELD_EVERY == 0 and v["streak_shields"] < SHIELD_MAX
+        if earned:
+            v["streak_shields"] += 1
+        return used, earned
 
     def daily_streak_on(self, day: dt.date) -> int:
-        """The streak as of ``day``: still alive if the last clear was today or yesterday."""
+        """The streak as of ``day``: alive if the days missed since the last clear can all be covered."""
         v = self.values
-        return int(v["daily_streak"]) if day.toordinal() - v["last_daily_day"] in (0, 1) else 0
+        missed = day.toordinal() - int(v["last_daily_day"]) - 1
+        return int(v["daily_streak"]) if v["last_daily_day"] and missed <= v["streak_shields"] else 0
+
+    def shields_needed(self, day: dt.date) -> int:
+        """Shields a clear on ``day`` would use (0 if it was played yesterday or today)."""
+        return max(0, day.toordinal() - int(self.values["last_daily_day"]) - 1) if self.values["last_daily_day"] else 0
 
     def record_gauntlet(self, depth: int, ticks: float, peak_detection: float, wrong_guesses: int,
                         solved: Mapping[str, int], items_used: int, credits_earned: int,

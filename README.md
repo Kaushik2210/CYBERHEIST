@@ -73,7 +73,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   goes online.
 - **Past dailies and streaks.** `d 2026-12-01` replays that day's daily as practice.
   Clearing the daily on consecutive days builds a streak. Seven days in a row unlocks
-  Daily Devotion. `d cal` shows the last four weeks: your best score each day, the days you
+  Daily Devotion. Every seven days of streak also earns a streak shield (hold up to two):
+  if you miss a day, your next clear uses one and the streak carries on. `d cal` shows the last four weeks: your best score each day, the days you
   played but never cleared, and the days you missed, with each week's average and whether
   this week is up or down on last week. After each daily, the game says how your score
   compares with your 28-day average and when the next daily unlocks.

@@ -6,6 +6,11 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Streak shields:** every seven days of daily streak earns a shield (up to two held).
+  Each one covers a missed day, so the streak survives when you come back. The login
+  briefing says when a shield will be used, and `d cal` shows how many you hold.
+
 ## [0.9.2] - 2026-12-25
 
 ### Added

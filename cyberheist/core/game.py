@@ -25,13 +25,19 @@ from cyberheist.systems.achievements import AchievementTracker, notify
 from cyberheist.systems.daily import DAILY_KEY, DAILY_VERSION, build_daily, daily_seed, run_seed, score_run
 from cyberheist.systems.black_market import BlackMarket
 from cyberheist.systems.inventory import Inventory
-from cyberheist.systems.statistics import STAGE_KEYS, Statistics
+from cyberheist.systems.statistics import SHIELD_EVERY, SHIELD_MAX, STAGE_KEYS, Statistics
 
 SHORTCUTS = ("d", "g", "w", "t", "r")    # MISSION DATABASE commands that also work at the main menu
 REPLAY_LIST = 10
 REPLAY_SPEEDS = {"slow": 0.06, "normal": 0.01, "fast": 0.0}     # seconds per typed letter
 DAILY_FORM_DAYS, DAILY_FORM_MIN = 28, 3       # the daily score is compared with this many past days
 WEEKLY_LOG = 8
+
+
+def _plural(n: int, word: str) -> str:
+    """'1 streak shield', '2 streak shields'; a count of one or two is spelled out."""
+    count = {1: "One", 2: "Two"}.get(n, str(n))
+    return f"{count} {word}" + ("" if n == 1 else "s")
 
 
 def _ticks(n: float) -> str:
@@ -619,7 +625,9 @@ class Game:
         self.ui.info(_trend(averages[-2], averages[-1]))
         streak = self.stats.daily_streak_on(today)
         self.ui.info(f"Daily streak: {streak} day{'s' if streak != 1 else ''}. "
-                     f"Best: {int(self.stats['best_daily_streak'])}.")
+                     f"Best: {int(self.stats['best_daily_streak'])}. "
+                     f"Shields: {int(self.stats['streak_shields'])} (one per {SHIELD_EVERY} days, "
+                     f"up to {SHIELD_MAX}).")
         past = [d for d in missed if d != today]
         if past:
             self.ui.info(f"Replay a missed day as practice, e.g. 'd {past[-1].isoformat()}'.")
@@ -780,6 +788,10 @@ class Game:
         cleared_today = self.stats["last_daily_day"] == today.toordinal()
         if streak and not cleared_today:
             self.ui.warn(f"Clear today's daily ('d' in MISSION DATABASE) to keep your {streak}-day streak.")
+            need = self.stats.shields_needed(today)
+            if need:
+                self.ui.info(f"{_plural(need, 'streak shield')} will cover the "
+                             f"{'day' if need == 1 else 'days'} you missed.")
         elif daily is None:
             self.ui.info("Today's daily is waiting: 'd' in MISSION DATABASE.")
         if self.save.get_score(f"{gauntlet.WEEKLY_KEY}-{difficulty}", gauntlet.week_key(today)) is None:
@@ -871,9 +883,16 @@ class Game:
         self.stats.bump("daily_runs")
         self.stats.values["daily_best"] = max(self.stats["daily_best"], breakdown.total)
         if r.success:
-            self.stats.record_daily_clear(day)
+            used, earned = self.stats.record_daily_clear(day)
             n = self.stats.daily_streak_on(day)
             self.ui.ok(f"Daily streak: {n} day{'s' if n != 1 else ''}.")
+            if used:
+                self.ui.info(f"{_plural(used, 'streak shield')} covered the "
+                             f"{'day' if used == 1 else 'days'} you missed. "
+                             f"Shields left: {int(self.stats['streak_shields'])}.")
+            if earned:
+                self.ui.ok(f"Streak shield earned ({int(self.stats['streak_shields'])} held): "
+                           "it covers one missed day.")
         self.stats.record_stages(r.stages)
         self.stats.record_mission(0, r.success, r.ticks, m.par_ticks, r.peak, r.wrong, r.solved,
                                   len(r.items_used), credits if r.success else 0)

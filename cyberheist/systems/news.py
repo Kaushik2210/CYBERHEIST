@@ -6,6 +6,10 @@ Each release adds its own entry (a test checks the running version has one). Kee
 from __future__ import annotations
 
 NEWS: dict[str, list[str]] = {
+    "0.9.3": [
+        "Streak shields: every 7 days of daily streak earns one (hold up to 2).",
+        "Miss a day and your next daily clear uses a shield to keep the streak.",
+    ],
     "0.9.2": [
         "Training bests: the range keeps your fastest clear of each drill.",
         "Replay library: 'k 2' keeps run 2 for good, '2 slow' plays it slowly.",
