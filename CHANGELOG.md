@@ -9,6 +9,8 @@ All notable changes to CYBERHEIST are recorded here. The format follows
 ### Added
 - **Daily form:** after a daily, a line compares your score with your average over the
   last 28 days (once you have played three of them).
+- **What's new:** after an update, a returning player sees a short box of what changed
+  since they last played, once.
 - **Training bests:** the training range and weak-spot drills keep your fastest clear of
   each challenge per difficulty. TRAINING RANGE shows it beside each drill, and a faster
   clear announces a new best.

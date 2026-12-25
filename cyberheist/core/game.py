@@ -19,7 +19,8 @@ from cyberheist.interface.menus import Menu
 from cyberheist.interface.theme import Theme
 from cyberheist.interface.ui import UI, ConsoleIO, ScriptedIO
 from cyberheist.missions.mission_runner import Mission, MissionContext, run_mission
-from cyberheist.systems import adaptive, gauntlet, recording
+from cyberheist import __version__
+from cyberheist.systems import adaptive, gauntlet, news, recording
 from cyberheist.systems.achievements import AchievementTracker, notify
 from cyberheist.systems.daily import DAILY_KEY, DAILY_VERSION, build_daily, daily_seed, run_seed, score_run
 from cyberheist.systems.black_market import BlackMarket
@@ -175,8 +176,10 @@ class Game:
             self._size_check()
             if self.player is None:
                 self.register()
+                self.stats.values["seen_version"] = news.code(__version__)
             else:
                 self.ui.ok(f"Welcome back, {self.player.alias}.")
+                self._whats_new()
                 self._briefing()
             if self.ghost_path:
                 self._load_ghost()
@@ -756,6 +759,18 @@ class Game:
             self.ui.wait()
         finally:
             self.save.close()
+
+    def _whats_new(self) -> None:
+        """Once per update: a box of what changed since this player last saw one."""
+        current = news.code(__version__)
+        seen = int(self.stats["seen_version"])
+        if seen >= current:
+            return
+        lines = news.since(seen, __version__)
+        self.stats.values["seen_version"] = current
+        self.persist()
+        if lines:
+            self.ui.box(f"NEW IN {__version__}", [*lines, "", "Full changelog:", news.CHANGELOG], role="info")
 
     def _briefing(self) -> None:
         """One or two lines on what's waiting today, said once when a returning player logs in."""

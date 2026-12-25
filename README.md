@@ -95,6 +95,8 @@ Captured from real game runs with `python tools/screenshots.py`.
   `*` and always listed). Nothing in your save changes.
 - **Shortcuts.** The MISSION DATABASE commands also work straight from the main menu:
   `d` (daily), `d cal`, `g` (gauntlet), `w` (weekly), `w log`, `t` (training), `t w` and `r`.
+- **What's new.** After an update, a returning player sees a short box of what changed,
+  once. New players don't.
 - **Coming back.** When you log in, the game says if today's daily is waiting, if your
   daily streak needs today's clear to survive, and what this week's gauntlet twist is.
   ACHIEVEMENTS opens with the three you're closest to. After a run, any locked achievement

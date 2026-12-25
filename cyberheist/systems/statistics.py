@@ -13,6 +13,7 @@ KEYS = (
     "fail_streak", "clean_streak", "daily_runs", "daily_best",
     "gauntlet_runs", "gauntlet_best_depth",
     "daily_streak", "best_daily_streak", "last_daily_day", "audits_cleared", "logic_locks_opened", "circuits_routed",
+    "seen_version",         # the game version whose "what's new" note was last shown (news.code)
 )
 CLEAN_PEAK = 40
 STAGE_KEYS = {"cipher": "ciphers_solved", "firewall": "firewalls_cracked", "password": "passwords_cracked",

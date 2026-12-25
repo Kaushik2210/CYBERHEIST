@@ -150,7 +150,9 @@ Releases go to [PyPI](https://pypi.org/p/cyberheist) and GitHub through
 anywhere.
 
 1. Bump `__version__` in `cyberheist/__init__.py` and move the changelog's
-   "Unreleased" section under the new version number.
+   "Unreleased" section under the new version number. Give the version a few short lines
+   in `cyberheist/systems/news.py`: returning players see them once after updating, and a
+   test fails if the running version has none.
 2. Run the tests, then commit.
 3. Tag and push: `git tag -a v0.4.0 -m "CYBERHEIST 0.4.0"` and `git push origin v0.4.0`.
    The workflow tests, builds and checks the package, makes sure the tag matches the
